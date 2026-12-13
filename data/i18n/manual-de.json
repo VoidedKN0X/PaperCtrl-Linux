@@ -1,0 +1,21 @@
+{
+ "192.168.1.20:8000": "192.168.1.20:8000",
+ "Couldn't open the keyring to keep your login safe.": "Der Schlüsselbund konnte nicht geöffnet werden, um deine Anmeldung zu schützen.",
+ "GNU General Public License v3.0": "GNU General Public License v3.0",
+ "PaperCtrl is locked. Unlock it and try again.": "PaperCtrl ist gesperrt. Entsperre es und versuche es erneut.",
+ "PaperCtrl {v} · VKNXWorks": "PaperCtrl {v} · VKNXWorks",
+ "Paperless can tell your phone when documents arrive by email or through the consume folder, through your own ntfy server. PaperCtrl listens on a private topic there; a Paperless workflow sends to it.": "Paperless kann deinem Handy über deinen eigenen ntfy-Server Bescheid geben, wenn Dokumente per E-Mail oder über den Consume-Ordner ankommen. PaperCtrl hört dort auf ein privates Thema; ein Paperless-Workflow sendet dorthin.",
+ "Through your ntfy server": "Über deinen ntfy-Server",
+ "Your fingerprint, checked by fprintd. The PIN is still needed after a restart and every 72 hours.": "Dein Fingerabdruck, geprüft von fprintd. Die PIN wird nach einem Neustart und alle 72 Stunden weiterhin benötigt.",
+ "Your ntfy server, for example https://ntfy.example.com. PaperCtrl's own notifications about uploads and the inbox reminder keep working without it.": "Dein ntfy-Server, zum Beispiel https://ntfy.example.com. PaperCtrls eigene Benachrichtigungen zu Uploads und die Posteingangs-Erinnerung funktionieren auch ohne ihn.",
+ "github.com/VoidedKN0X/PaperCtrl": "github.com/VoidedKN0X/PaperCtrl",
+ "just now": "gerade eben",
+ "ntfy server": "ntfy-Server",
+ "paperless.example.com": "paperless.example.com",
+ "{c}12.50": "{c}12.50",
+ "{host} presented a certificate that this phone doesn't trust. That's normal for a self-signed certificate on your own server. Check that the fingerprint below matches your server's before you trust it.": "{host} hat ein Zertifikat vorgelegt, dem dieses Handy nicht vertraut. Das ist bei einem selbstsignierten Zertifikat auf deinem eigenen Server normal. Prüfe, ob der Fingerabdruck unten zu dem deines Servers passt, bevor du ihm vertraust.",
+ "{kind} · {address}": "{kind} · {address}",
+ "{n}": "{n}",
+ "{n} h ago": "vor {n} Std.",
+ "{n} min ago": "vor {n} Min."
+}

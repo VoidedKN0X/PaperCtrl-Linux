@@ -1,0 +1,21 @@
+{
+ "192.168.1.20:8000": "192.168.1.20:8000",
+ "Couldn't open the keyring to keep your login safe.": "Impossible d'ouvrir le trousseau pour protéger votre connexion.",
+ "GNU General Public License v3.0": "GNU General Public License v3.0",
+ "PaperCtrl is locked. Unlock it and try again.": "PaperCtrl est verrouillé. Déverrouillez-le et réessayez.",
+ "PaperCtrl {v} · VKNXWorks": "PaperCtrl {v} · VKNXWorks",
+ "Paperless can tell your phone when documents arrive by email or through the consume folder, through your own ntfy server. PaperCtrl listens on a private topic there; a Paperless workflow sends to it.": "Paperless peut prévenir votre téléphone quand des documents arrivent par e-mail ou par le dossier de consommation, via votre propre serveur ntfy. PaperCtrl écoute un sujet privé sur ce serveur ; un workflow Paperless envoie vers lui.",
+ "Through your ntfy server": "Via votre serveur ntfy",
+ "Your fingerprint, checked by fprintd. The PIN is still needed after a restart and every 72 hours.": "Votre empreinte, vérifiée par fprintd. Le code PIN reste demandé après un redémarrage et toutes les 72 heures.",
+ "Your ntfy server, for example https://ntfy.example.com. PaperCtrl's own notifications about uploads and the inbox reminder keep working without it.": "Votre serveur ntfy, par exemple https://ntfy.example.com. Les notifications de PaperCtrl sur les envois et le rappel de la boîte de réception fonctionnent aussi sans lui.",
+ "github.com/VoidedKN0X/PaperCtrl": "github.com/VoidedKN0X/PaperCtrl",
+ "just now": "à l'instant",
+ "ntfy server": "Serveur ntfy",
+ "paperless.example.com": "paperless.example.com",
+ "{c}12.50": "{c}12.50",
+ "{host} presented a certificate that this phone doesn't trust. That's normal for a self-signed certificate on your own server. Check that the fingerprint below matches your server's before you trust it.": "{host} a présenté un certificat auquel ce téléphone ne fait pas confiance. C'est normal pour un certificat auto-signé sur votre propre serveur. Vérifiez que l'empreinte ci-dessous correspond à celle de votre serveur avant de lui faire confiance.",
+ "{kind} · {address}": "{kind} · {address}",
+ "{n}": "{n}",
+ "{n} h ago": "il y a {n} h",
+ "{n} min ago": "il y a {n} min"
+}

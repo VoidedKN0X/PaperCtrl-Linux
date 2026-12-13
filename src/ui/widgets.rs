@@ -807,13 +807,13 @@ pub fn buffer_text(tv: &gtk::TextView) -> String {
 
 /// A dialog with a body and a confirm button that's only sensitive when `valid` says so.
 pub fn form_dialog(win: &Window, title: &str, body: &gtk::Widget, confirm: &str, on: impl Fn(&adw::Dialog) + 'static) -> adw::Dialog {
-    let d = adw::Dialog::builder().title(title).content_width(440).build();
+    let d = adw::Dialog::builder().title(title).content_width(440).content_height(560).build();
     let header = adw::HeaderBar::new();
     let ok = gtk::Button::builder().label(confirm).css_classes(["suggested-action"]).build();
     header.pack_end(&ok);
     let d2 = d.clone();
     ok.connect_clicked(move |_| on(&d2));
-    let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).max_content_height(640).child(body).build();
+    let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(body).build();
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&header);
     tv.set_content(Some(&sc));

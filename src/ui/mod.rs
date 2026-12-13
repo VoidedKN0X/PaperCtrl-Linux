@@ -43,10 +43,21 @@ pub fn open_target(win: &Window, target: &str) {
         "queue" => queue_screen::open(win),
         "document" => {
             if let Some(id) = parts.get(1).and_then(|x| x.parse::<i64>().ok()) {
-                document::open(win, id);
+                document::open_at(win, id, parts.get(2).map(|s| s.to_string()));
             }
         }
-        "review" => review::open(win),
+        "review" => {
+            review::open(win);
+            match parts.get(1).copied() {
+                Some("edit") => {
+                    if let Some(p) = crate::scan::session::pages().first() {
+                        review::page_edit(win, &p.id);
+                    }
+                }
+                Some("upload") => review::upload_sheet(win),
+                _ => {}
+            }
+        }
         "you" => you::open(win),
         "servers" => you::servers_screen(win),
         "settings" => settings::open(win),

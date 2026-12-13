@@ -117,7 +117,7 @@ fn build(win: &Window, model: &Rc<Model>, outer: &gtk::Stack, reset: &gtk::Butto
     hint.set_margin_end(16);
     hint.set_margin_top(6);
     root.append(&hint);
-    let grid = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).homogeneous(true).min_children_per_line(3).max_children_per_line(8).column_spacing(12).row_spacing(14).margin_start(16).margin_end(16).margin_top(12).margin_bottom(12).valign(gtk::Align::Start).build();
+    let grid = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).homogeneous(true).min_children_per_line(2).max_children_per_line(8).column_spacing(12).row_spacing(14).margin_start(16).margin_end(16).margin_top(12).margin_bottom(12).valign(gtk::Align::Start).build();
     let sc = gtk::ScrolledWindow::builder().child(&grid).vexpand(true).hscrollbar_policy(gtk::PolicyType::Never).build();
     root.append(&sc);
     let tools = gtk::Box::new(gtk::Orientation::Horizontal, 4);

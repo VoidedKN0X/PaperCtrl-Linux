@@ -68,6 +68,23 @@ pub fn available() -> bool {
 pub fn start(width: i32, height: i32, detect: bool, barcodes: bool, on_frame: impl Fn(Frame) + Send + Sync + 'static, on_barcode: impl Fn(String) + Send + Sync + 'static) -> Option<Camera> {
     let on_frame = Arc::new(on_frame);
     let on_barcode = Arc::new(on_barcode);
+    // For checking the scanner on a device without pointing it at paper: a still image as the camera.
+    if let Ok(f) = std::env::var("PAPERCTRL_CAM_FILE") {
+        gst::init().ok()?;
+        let img = Arc::new(crate::pdf::decode(std::path::Path::new(&f), Some(width.max(height) as usize)).ok()?);
+        let latest: Arc<Mutex<Option<Arc<Rgba>>>> = Arc::new(Mutex::new(Some(img.clone())));
+        let pipeline = gst::Pipeline::new();
+        let weak = Arc::downgrade(&latest);
+        std::thread::spawn(move || {
+            while weak.upgrade().is_some() {
+                let corners = if detect { engine::detect_rgba(&img) } else { None };
+                on_frame(Frame { img: engine::scale_rgba(&img, 960), corners });
+                std::thread::sleep(std::time::Duration::from_millis(150));
+            }
+        });
+        let _ = barcodes;
+        return Some(Camera { pipeline, latest });
+    }
     for sized in [true, false] {
         let (src, rotation) = source()?;
         let pipeline = gst::Pipeline::new();
@@ -122,6 +139,17 @@ pub fn start(width: i32, height: i32, detect: bool, barcodes: bool, on_frame: im
                         *l = Some(img.clone());
                     }
                     let n = frame_no.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    if n < 6 {
+                        let fmt = st.get::<String>("format").unwrap_or_default();
+                        tracing::info!("camera: format {fmt}, buffer {} bytes, stride {stride}", data.len());
+                        let mean = img.px.iter().step_by(97).map(|v| *v as u64).sum::<u64>() / (img.px.len() / 97).max(1) as u64;
+                        tracing::info!("camera: first frame {}x{}, mean level {mean}", img.width, img.height);
+                        if let Some(p) = std::env::var("PAPERCTRL_DUMP_FRAME").ok().filter(|_| n == 5) {
+                            if let Ok(j) = crate::pdf::jpeg(&img, 80) {
+                                let _ = std::fs::write(p, j);
+                            }
+                        }
+                    }
                     let _ = n;
                     let corners = if detect { engine::detect_rgba(&img) } else { None };
                     // A small copy for the screen; the full frame stays in `latest` for a capture.

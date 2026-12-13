@@ -144,6 +144,8 @@ pub fn open(win: &Window, retake: Option<String>) {
     row.set_margin_end(28);
     let gallery = round_button("folder-pictures-symbolic", t("Add from gallery"), false);
     gallery.add_css_class("big");
+    gallery.set_valign(gtk::Align::Center);
+    gallery.set_halign(gtk::Align::Start);
     row.set_start_widget(Some(&gallery));
     let shutter = gtk::Button::builder().css_classes(["shutter"]).tooltip_text(t("Take picture")).build();
     let shutter_icon = gtk::Image::builder().icon_name("camera-photo-symbolic").pixel_size(26).build();
@@ -155,11 +157,14 @@ pub fn open(win: &Window, retake: Option<String>) {
     shutter.set_child(Some(&sb));
     let ring = gtk::ProgressBar::builder().css_classes(["shutter-ring"]).fraction(0.0).build();
     let sh_box = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    sh_box.set_valign(gtk::Align::Center);
+    shutter.set_halign(gtk::Align::Center);
     sh_box.append(&shutter);
     sh_box.append(&ring);
     row.set_center_widget(Some(&sh_box));
-    let pages_btn = gtk::Button::builder().css_classes(["scanner-pages"]).visible(false).build();
-    let pages_pic = gtk::Picture::builder().content_fit(gtk::ContentFit::Cover).build();
+    let pages_btn = gtk::Button::builder().css_classes(["scanner-pages"]).visible(false).valign(gtk::Align::Center).halign(gtk::Align::End).build();
+    let pages_pic = gtk::Picture::builder().content_fit(gtk::ContentFit::Cover).can_shrink(true).width_request(60).height_request(60).build();
+    pages_pic.set_overflow(gtk::Overflow::Hidden);
     let pages_count = gtk::Label::builder().css_classes(["chip", "chip-accent"]).halign(gtk::Align::End).valign(gtk::Align::Start).build();
     let po = gtk::Overlay::new();
     po.set_child(Some(&pages_pic));

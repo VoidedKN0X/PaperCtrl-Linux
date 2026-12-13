@@ -574,6 +574,12 @@ impl Model {
 // ---------------------------------------------------------------- the screen
 
 pub fn open(win: &Window, id: i64) {
+    open_at(win, id, None);
+}
+
+/// Opens document `id` on a tab ("details", "content", "notes", "history") or with a sheet open
+/// ("share", "versions", "email", "permissions", "pages"; for checking screens on a device).
+pub fn open_at(win: &Window, id: i64, at: Option<String>) {
     let model = Rc::new(Model {
         id,
         doc: RefCell::new(None),
@@ -613,7 +619,13 @@ pub fn open(win: &Window, id: i64) {
     outer.add_named(&body, Some("doc"));
     let stack = adw::ViewStack::new();
     stack.set_vexpand(true);
-    let switcher = adw::InlineViewSwitcher::builder().stack(&stack).display_mode(adw::InlineViewSwitcherDisplayMode::Labels).margin_start(12).margin_end(12).margin_top(4).margin_bottom(4).css_classes(["round"]).build();
+    // A scrollable row of tabs (PrimaryScrollableTabRow), labels never cut short.
+    let switcher = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    switcher.add_css_class("filter-chips");
+    switcher.set_margin_start(12);
+    switcher.set_margin_end(12);
+    switcher.set_margin_top(4);
+    switcher.set_margin_bottom(4);
     body.append(&gtk::ScrolledWindow::builder().vscrollbar_policy(gtk::PolicyType::Never).child(&switcher).build());
     let offline_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     offline_row.set_margin_start(16);
@@ -650,9 +662,35 @@ pub fn open(win: &Window, id: i64) {
     let content_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
     stack.add_titled(&content_box, Some("content"), t("Text"));
     let notes_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    let notes_page = stack.add_titled(&notes_box, Some("notes"), t("Notes"));
+    stack.add_titled(&notes_box, Some("notes"), t("Notes"));
     let history_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
     stack.add_titled(&history_box, Some("history"), t("History"));
+    let notes_btn = gtk::ToggleButton::with_label(t("Notes"));
+    {
+        let mut first: Option<gtk::ToggleButton> = None;
+        for (name, label) in [("preview", t("Preview")), ("details", t("Details")), ("content", t("Text")), ("notes", ""), ("history", t("History"))] {
+            let b = if name == "notes" { notes_btn.clone() } else { gtk::ToggleButton::with_label(label) };
+            if let Some(f0) = &first {
+                b.set_group(Some(f0));
+            } else {
+                first = Some(b.clone());
+                b.set_active(true);
+            }
+            let st = stack.clone();
+            b.connect_toggled(move |b| {
+                if b.is_active() {
+                    st.set_visible_child_name(name);
+                }
+            });
+            let b2 = b.clone();
+            stack.connect_visible_child_name_notify(move |s| {
+                if s.visible_child_name().as_deref() == Some(name) && !b2.is_active() {
+                    b2.set_active(true);
+                }
+            });
+            switcher.append(&b);
+        }
+    }
 
     let update_save = {
         let (m, b) = (model.clone(), save_btn.clone());
@@ -788,8 +826,8 @@ pub fn open(win: &Window, id: i64) {
     }
 
     let draw_all: Rc<dyn Fn()> = {
-        let (win, model, outer, page, share_btn, menu_btn, offline_row, draw_details, draw_preview, draw_content, notes_page) =
-            (win.clone(), model.clone(), outer.clone(), page.clone(), share_btn.clone(), menu_btn.clone(), offline_row.clone(), draw_details.clone(), draw_preview.clone(), draw_content.clone(), notes_page.clone());
+        let (win, model, outer, page, share_btn, menu_btn, offline_row, draw_details, draw_preview, draw_content, notes_btn) =
+            (win.clone(), model.clone(), outer.clone(), page.clone(), share_btn.clone(), menu_btn.clone(), offline_row.clone(), draw_details.clone(), draw_preview.clone(), draw_content.clone(), notes_btn.clone());
         Rc::new(move || {
             if let Some(c) = outer.child_by_name("error") {
                 outer.remove(&c);
@@ -807,7 +845,7 @@ pub fn open(win: &Window, id: i64) {
             share_btn.set_visible(true);
             menu_btn.set_visible(true);
             menu_btn.set_popover(Some(&menu(&win, &model)));
-            notes_page.set_title(Some(&if d.note_count() > 0 { format!("{} ({})", t("Notes"), d.note_count()) } else { t("Notes").to_string() }));
+            notes_btn.set_label(&if d.note_count() > 0 { format!("{} ({})", t("Notes"), d.note_count()) } else { t("Notes").to_string() });
             widgets::clear_box(&offline_row);
             if let Some(k) = model.offline.borrow().as_ref() {
                 offline_row.append(&gtk::Label::builder().label(f("Your server can't be reached. This is the copy kept on this phone on {date}.", &[("date", &crate::fmt::date_ts(k.saved_at / 1000))])).xalign(0.0).wrap(true).hexpand(true).css_classes(["caption", "dim-label"]).build());
@@ -876,6 +914,18 @@ pub fn open(win: &Window, id: i64) {
     {
         let m = model.clone();
         widgets::live(&outer, move || m.quiet_refresh());
+    }
+    if let Some(at) = at {
+        let (w, m, st) = (win.clone(), model.clone(), stack.clone());
+        gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(1500), move || match at.as_str() {
+            "share" => share_links_sheet(&w, &m),
+            "versions" => versions_sheet(&w, &m),
+            "email" => email_sheet(&w, &m),
+            "permissions" => permissions_sheet(&w, &m),
+            "pages" => crate::ui::pages::open(&w, &m),
+            "menu" => {}
+            other => st.set_visible_child_name(other),
+        });
     }
     // The screen owns the model; it goes when the page does.
     let keep = RefCell::new(Some(model.clone()));
@@ -1312,10 +1362,10 @@ fn history_tab(model: &Rc<Model>) -> gtk::Widget {
 // ---------------------------------------------------------------- sheets
 
 fn sheet(win: &Window, title: &str) -> (adw::Dialog, gtk::Box) {
-    let d = adw::Dialog::builder().title(title).content_width(460).build();
+    let d = adw::Dialog::builder().title(title).content_width(460).content_height(620).build();
     let body = gtk::Box::new(gtk::Orientation::Vertical, 10);
     body.set_margin_bottom(18);
-    let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).max_content_height(680).child(&body).build();
+    let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&body).build();
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&adw::HeaderBar::new());
     tv.set_content(Some(&sc));

@@ -229,7 +229,7 @@ pub fn open(win: &Window) {
 }
 
 /// Turns the pages into one PDF and queues it, with optional details.
-fn upload_sheet(win: &Window) {
+pub fn upload_sheet(win: &Window) {
     let Some(server) = servers::active_server() else { return };
     let d = adw::Dialog::builder().title(t("Upload this document")).content_width(460).content_height(640).build();
     let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
