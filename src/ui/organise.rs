@@ -980,3 +980,20 @@ pub fn open_offline(win: &Window) {
     draw();
     win.push(&page);
 }
+
+/// Opens an Organise screen by name (for checking screens on a device).
+pub fn open_test(win: &Window, name: &str) {
+    match name {
+        "tags" => object_list(win, Kind::Tags),
+        "correspondents" => object_list(win, Kind::Correspondents),
+        "types" => object_list(win, Kind::Types),
+        "paths" => object_list(win, Kind::Paths),
+        "fields" => object_list(win, Kind::Fields),
+        "views" => object_list(win, Kind::Views),
+        "trash" => trash(win),
+        "imports" => failed_imports(win),
+        "bundles" => bundles(win),
+        "edit-tag" => edit_sheet(win, Kind::Tags, None, Rc::new(|| {})),
+        _ => {}
+    }
+}

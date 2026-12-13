@@ -460,8 +460,8 @@ pub fn filter_sheet(win: &Window, initial: Query, md: Rc<Metadata>, on_apply: im
     let header = adw::HeaderBar::new();
     let reset = gtk::Button::builder().label(t("Reset")).css_classes(["flat"]).build();
     header.pack_start(&reset);
-    let apply = gtk::Button::builder().label(t("Show results")).css_classes(["suggested-action"]).build();
-    header.pack_end(&apply);
+    let apply = widgets::cta(t("Show results"), None, |_| {});
+    apply.set_hexpand(true);
     let on_apply = Rc::new(on_apply);
     {
         let (d, q, on_apply) = (d.clone(), q.clone(), on_apply.clone());
@@ -622,8 +622,20 @@ pub fn filter_sheet(win: &Window, initial: Query, md: Rc<Metadata>, on_apply: im
     }
     let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&body).build();
     body.set_margin_bottom(18);
+    let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    buttons.set_margin_start(16);
+    buttons.set_margin_end(16);
+    buttons.set_margin_top(8);
+    buttons.set_margin_bottom(12);
+    let d2 = d.clone();
+    buttons.append(&widgets::secondary(t("Cancel"), None, move |_| {
+        d2.close();
+    }));
+    buttons.append(&apply);
+    buttons.set_homogeneous(true);
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&header);
+    tv.add_bottom_bar(&buttons);
     tv.set_content(Some(&sc));
     d.set_child(Some(&tv));
     d.present(Some(win.widget()));

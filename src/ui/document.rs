@@ -923,6 +923,7 @@ pub fn open_at(win: &Window, id: i64, at: Option<String>) {
             "email" => email_sheet(&w, &m),
             "permissions" => permissions_sheet(&w, &m),
             "pages" => crate::ui::pages::open(&w, &m),
+            "keep" => m.set_kept(true),
             "menu" => {}
             other => st.set_visible_child_name(other),
         });

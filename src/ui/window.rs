@@ -24,6 +24,8 @@ struct Inner {
     pending: RefCell<Vec<String>>,
     pending_files: RefCell<Vec<gtk::gio::File>>,
     started: Cell<bool>,
+    /// The tabs were built while PaperCtrl was locked (without a session): built again after unlocking.
+    built_locked: Cell<bool>,
 }
 
 thread_local! {
@@ -74,6 +76,7 @@ impl Window {
             pending: RefCell::new(vec![]),
             pending_files: RefCell::new(vec![]),
             started: Cell::new(false),
+            built_locked: Cell::new(false),
         }));
         CURRENT.with(|c| c.replace(Some(this.clone())));
         let w = this.clone();
@@ -144,6 +147,7 @@ impl Window {
     fn rebuild(&self) {
         let id = servers::active_server().map(|s| s.id).unwrap_or_default();
         self.0.built_for.replace(id.clone());
+        self.0.built_locked.set(self.locked());
         if id.is_empty() {
             self.set_tabs(None);
             self.0.nav.replace(&[crate::ui::setup::first_page(self)]);
@@ -166,7 +170,7 @@ impl Window {
     /// The app was unlocked: open what was asked for while it was locked.
     pub fn after_unlock(&self) {
         let id = servers::active_server().map(|s| s.id).unwrap_or_default();
-        if *self.0.built_for.borrow() != id {
+        if *self.0.built_for.borrow() != id || self.0.built_locked.get() {
             self.rebuild();
         }
         let files: Vec<_> = self.0.pending_files.borrow_mut().drain(..).collect();

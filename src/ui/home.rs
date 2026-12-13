@@ -76,7 +76,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     }
     if let Ok(p) = std::env::var("PAPERCTRL_PAGE") {
         let w = win.clone();
-        gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(600), move || crate::ui::open_target(&w, &p));
+        gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(600), move || w.open_target(&p));
     }
     adw::NavigationPage::builder().title("PaperCtrl").tag("home").child(&overlay).build()
 }

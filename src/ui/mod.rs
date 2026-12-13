@@ -64,6 +64,34 @@ pub fn open_target(win: &Window, target: &str) {
         "add-server" => setup::open(win),
         "app-lock" => lock::pin_request(win, lock::Request::Enable, || {}),
         "offline" => organise::open_offline(win),
+        "organise-page" => organise::open_test(win, parts.get(1).copied().unwrap_or("")),
+        "bundle-sheet" => bulk::bundle_sheet(win, parts.get(1).map(|s| s.split(',').filter_map(|x| x.parse().ok()).collect()).unwrap_or_default()),
+        "filters" => {
+            win.select_tab("documents");
+            let md = crate::data::servers::active_server().and_then(|s| crate::data::metadata::cached(&s.id)).map(|m| std::rc::Rc::new((*m).clone())).unwrap_or_default();
+            documents::filter_sheet(win, crate::data::query::Query::default(), md, |_| {});
+        }
+        "inbox-edit" => {
+            if let (Some(s), Some(id)) = (crate::data::servers::active(), parts.get(1).and_then(|x| x.parse::<i64>().ok())) {
+                let w = win.clone();
+                rt_doc(win, s, id, move |d| {
+                    let md = crate::data::metadata::cached(&d.1).map(|m| std::rc::Rc::new((*m).clone())).unwrap_or_default();
+                    inbox::quick_edit(&w, d.0, md, |_, _| {});
+                });
+            }
+        }
         _ => {}
     }
+}
+
+/// Loads document `id` and hands it (with the server id) to `f` (for the test pages above).
+fn rt_doc(_win: &Window, s: crate::data::servers::Session, id: i64, f: impl FnOnce((crate::api::models::Document, String)) + 'static) {
+    crate::rt::spawn_local(async move {
+        let sid = s.server.id.clone();
+        let c = s.client.clone();
+        let _ = crate::rt::run(async move { crate::data::metadata::load(&c, false).await }).await;
+        if let Ok(d) = crate::rt::run(async move { s.client.document(id, false).await }).await {
+            f((d, sid));
+        }
+    });
 }

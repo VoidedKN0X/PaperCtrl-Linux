@@ -431,11 +431,7 @@ pub fn text(s: &str, css: &[&str]) -> gtk::Label {
 /// The main call to action: accent fill, 52px tall.
 pub fn cta(label: &str, icon: Option<&str>, on: impl Fn(&gtk::Button) + 'static) -> gtk::Button {
     let b = gtk::Button::builder().css_classes(["cta"]).build();
-    let content = adw::ButtonContent::builder().label(label).build();
-    if let Some(i) = icon {
-        content.set_icon_name(i);
-    }
-    b.set_child(Some(&content));
+    set_content(&b, label, icon);
     b.connect_clicked(on);
     b
 }
@@ -740,11 +736,7 @@ pub fn pick_date(win: &Window, title: &str, initial: Option<&str>, on: impl Fn(S
 /// A secondary button: surface fill with the control border.
 pub fn secondary(label: &str, icon: Option<&str>, on: impl Fn(&gtk::Button) + 'static) -> gtk::Button {
     let b = gtk::Button::builder().css_classes(["ctrl-secondary"]).build();
-    let content = adw::ButtonContent::builder().label(label).build();
-    if let Some(i) = icon {
-        content.set_icon_name(i);
-    }
-    b.set_child(Some(&content));
+    set_content(&b, label, icon);
     b.connect_clicked(on);
     b
 }
@@ -825,4 +817,21 @@ pub fn form_dialog(win: &Window, title: &str, body: &gtk::Widget, confirm: &str,
 /// A width-clamped column without its own scrolling (for dialogs that scroll themselves).
 pub fn scroll_clamp(body: &impl IsA<gtk::Widget>) -> adw::Clamp {
     adw::Clamp::builder().maximum_size(720).tightening_threshold(560).child(body).build()
+}
+
+/// A button's label, with an icon in front when there is one.
+pub fn set_content(b: &gtk::Button, label: &str, icon: Option<&str>) {
+    match icon {
+        Some(i) => b.set_child(Some(&adw::ButtonContent::builder().label(label).icon_name(i).build())),
+        None => b.set_child(Some(&gtk::Label::builder().label(label).ellipsize(gtk::pango::EllipsizeMode::End).build())),
+    }
+}
+
+/// Changes the text of a button made by [cta] or [secondary].
+pub fn set_label(b: &gtk::Button, label: &str) {
+    if let Some(c) = b.child().and_downcast::<adw::ButtonContent>() {
+        c.set_label(label);
+    } else if let Some(l) = b.child().and_downcast::<gtk::Label>() {
+        l.set_label(label);
+    }
 }

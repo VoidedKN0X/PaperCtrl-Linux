@@ -259,9 +259,7 @@ pub fn upload_sheet(win: &Window) {
             rev.set_reveal_child(on);
             arrow.set_icon_name(Some(if on { "pan-up-symbolic" } else { "pan-down-symbolic" }));
             r.set_subtitle(if on { t("Leave anything you don't know on Automatic") } else { t("Optional: title, date, correspondent, tags…") });
-            if let Some(c) = btn.child().and_downcast::<adw::ButtonContent>() {
-                c.set_label(if on { t("Upload with details") } else { t("Quick upload") });
-            }
+            widgets::set_label(&btn, if on { t("Upload with details") } else { t("Quick upload") });
         });
     }
     {

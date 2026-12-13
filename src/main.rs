@@ -6,6 +6,7 @@ mod api;
 mod data;
 mod fmt;
 mod i18n;
+mod i18n_keys;
 mod notify;
 mod pdf;
 mod rt;

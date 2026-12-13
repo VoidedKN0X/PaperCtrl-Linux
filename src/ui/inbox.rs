@@ -255,7 +255,10 @@ pub fn quick_edit(win: &Window, doc: Document, md: Rc<Metadata>, on_saved: impl 
     let sugg_box = gtk::Box::new(gtk::Orientation::Vertical, 6);
     body.append(&sugg_box);
     let changed: Rc<dyn Fn()> = Rc::new(|| {});
-    let ed = details::editor(win, details::DocEdit::of(&doc), md.clone(), vec![], doc.user_can_change, Default::default(), None, changed);
+    // Custom fields are edited on the document itself; the quick edit leaves them alone.
+    let mut start = details::DocEdit::of(&doc);
+    start.custom_fields.clear();
+    let ed = details::editor(win, start, md.clone(), vec![], doc.user_can_change, Default::default(), None, changed);
     body.append(&ed.root);
     let edit = ed.edit.clone();
     let refresh = ed.refresh.clone();
