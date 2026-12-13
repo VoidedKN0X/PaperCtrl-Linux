@@ -90,9 +90,6 @@ impl Window {
     pub fn present(&self) {
         self.0.win.present();
     }
-    pub fn is_visible(&self) -> bool {
-        self.0.win.is_visible() && self.0.win.is_active()
-    }
     pub fn widget(&self) -> &adw::ApplicationWindow {
         &self.0.win
     }

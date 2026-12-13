@@ -63,6 +63,7 @@ pub fn open_target(win: &Window, target: &str) {
         "settings" => settings::open(win),
         "add-server" => setup::open(win),
         "app-lock" => lock::pin_request(win, lock::Request::Enable, || {}),
+        "app-lock-off" => lock::pin_request(win, lock::Request::Disable, || {}),
         "offline" => organise::open_offline(win),
         "organise-page" => organise::open_test(win, parts.get(1).copied().unwrap_or("")),
         "bundle-sheet" => bulk::bundle_sheet(win, parts.get(1).map(|s| s.split(',').filter_map(|x| x.parse().ok()).collect()).unwrap_or_default()),

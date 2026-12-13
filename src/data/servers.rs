@@ -74,9 +74,6 @@ impl Server {
         address.to_lowercase().starts_with("https://")
     }
     /// The address without "https://" and the trailing "/", for showing.
-    pub fn short(address: &str) -> String {
-        address.split("://").nth(1).unwrap_or(address).trim_end_matches('/').to_string()
-    }
     pub fn initials(&self) -> String {
         initials(&self.display_name)
     }
@@ -114,12 +111,6 @@ pub struct Session {
 }
 
 impl Session {
-    pub fn via_lan(&self) -> bool {
-        self.server.uses_lan()
-    }
-    pub fn address(&self) -> &str {
-        &self.client.base
-    }
 }
 
 fn path() -> std::path::PathBuf {

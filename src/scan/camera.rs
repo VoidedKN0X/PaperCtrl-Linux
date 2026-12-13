@@ -53,16 +53,6 @@ fn source() -> Option<(gst::Element, i32)> {
 }
 
 /// Whether there's a camera at all.
-pub fn available() -> bool {
-    gst::init().is_ok() && {
-        let mon = gst::DeviceMonitor::new();
-        mon.add_filter(Some("Video/Source"), None);
-        let ok = mon.start().is_ok() && !mon.devices().is_empty();
-        mon.stop();
-        ok
-    }
-}
-
 /// Starts the camera at about `width`×`height` (4:3). Every frame goes to `on_frame` on the streaming
 /// thread (with the page found in it when `detect`), barcodes to `on_barcode`.
 pub fn start(width: i32, height: i32, detect: bool, barcodes: bool, on_frame: impl Fn(Frame) + Send + Sync + 'static, on_barcode: impl Fn(String) + Send + Sync + 'static) -> Option<Camera> {

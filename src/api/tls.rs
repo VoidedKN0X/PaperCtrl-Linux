@@ -150,12 +150,6 @@ pub fn fetch_cert(base: &str) -> anyhow::Result<CertInfo> {
 }
 
 /// Connects to `base` and returns the SHA-256 of the certificate it presents. Only the TLS handshake
-/// runs, and it's aborted once the certificate arrives: no HTTP request, no API key or password is
-/// ever sent to an unverified server. Blocking: call it on a worker thread.
-pub fn fetch_leaf(base: &str) -> anyhow::Result<String> {
-    Ok(sha256(&fetch_der(base)?))
-}
-
 fn fetch_der(base: &str) -> anyhow::Result<Vec<u8>> {
     use std::net::ToSocketAddrs;
     let u = url::Url::parse(base)?;

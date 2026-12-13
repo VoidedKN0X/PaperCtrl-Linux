@@ -73,9 +73,6 @@ where
 pub struct TaskGuard(Option<tokio::task::JoinHandle<()>>);
 
 impl TaskGuard {
-    pub fn from_handle(h: tokio::task::JoinHandle<()>) -> Self {
-        Self(Some(h))
-    }
 }
 
 impl Drop for TaskGuard {

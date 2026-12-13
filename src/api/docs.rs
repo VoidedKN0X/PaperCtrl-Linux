@@ -307,10 +307,6 @@ impl Client {
     }
 
     /// The OCR text of one version.
-    pub async fn version_content(&self, id: i64, version: i64) -> Result<Option<String>> {
-        Ok(self.get(&format!("documents/{id}/"), &[("version", version.to_string()), ("fields", "id,content".into())]).await?.get("content").and_then(|c| c.as_str()).map(str::to_string))
-    }
-
     pub async fn share_bundles(&self) -> Result<Vec<ShareBundle>> {
         self.list_all("share_link_bundles/", 100).await
     }

@@ -28,7 +28,6 @@ unsafe extern "C" {
 
 /// One rendered page: RGBA-premultiplied (cairo ARGB32 in memory order BGRA) pixels.
 pub struct Rendered {
-    pub page: usize,
     pub width: i32,
     pub height: i32,
     pub stride: usize,
@@ -100,7 +99,7 @@ fn render_page(doc: &Doc, i: usize, width: i32, rotate: i32) -> Option<Rendered>
         surf.flush();
         let stride = surf.stride() as usize;
         let data = surf.data().ok()?.to_vec();
-        Some(Rendered { page: i, width: w, height: h, stride, data })
+        Some(Rendered { width: w, height: h, stride, data })
     })();
     unsafe { glib::gobject_ffi::g_object_unref(p as *mut _) };
     out
@@ -223,10 +222,6 @@ pub fn texture(img: &Rgba) -> gtk::gdk::Texture {
 }
 
 /// The pixel size of an image file without decoding it.
-pub fn image_size(path: &Path) -> Option<(i32, i32)> {
-    gdk_pixbuf::Pixbuf::file_info(path).map(|(_, w, h)| (w, h))
-}
-
 // ---------------------------------------------------------------- writing PDFs
 
 /// A page ready to go into a PDF: a JPEG and its size in pixels.
@@ -243,7 +238,7 @@ pub fn write_pdf(target: &Path, count: usize, dpi: u32, mut page: impl FnMut(usi
     let mut pos: u64 = 0;
     let total = 3 + count * 3;
     let mut offsets = vec![0u64; total];
-    let mut w = |out: &mut std::io::BufWriter<std::fs::File>, pos: &mut u64, b: &[u8]| -> Result<()> {
+    let w = |out: &mut std::io::BufWriter<std::fs::File>, pos: &mut u64, b: &[u8]| -> Result<()> {
         out.write_all(b)?;
         *pos += b.len() as u64;
         Ok(())

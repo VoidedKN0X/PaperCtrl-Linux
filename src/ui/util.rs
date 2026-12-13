@@ -11,7 +11,3 @@ impl std::fmt::Display for Message {
 }
 impl std::error::Error for Message {}
 
-/// `Err(Message(text))`.
-pub fn fail<T>(text: impl Into<String>) -> anyhow::Result<T> {
-    Err(Message(text.into()).into())
-}

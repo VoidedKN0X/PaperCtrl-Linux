@@ -110,13 +110,6 @@ impl Prefs {
             _ => Some(0),
         }
     }
-    /// The push address Paperless posts to: <server>/<topic> (as ntfy hands out for UnifiedPush).
-    pub fn push_endpoint(&self) -> Option<String> {
-        if self.push_server.is_empty() || self.push_topic.is_empty() {
-            return None;
-        }
-        Some(format!("{}/{}?up=1", self.push_server.trim_end_matches('/'), self.push_topic))
-    }
 }
 
 pub fn dir() -> PathBuf {
@@ -186,9 +179,3 @@ pub fn update(f: impl FnOnce(&mut Prefs)) -> Prefs {
     p
 }
 
-/// Calls `f` after every change while `owner` is alive.
-pub fn watch(owner: &impl gtk::prelude::IsA<gtk::Widget>, f: impl Fn(&Prefs) + 'static) {
-    use gtk::prelude::*;
-    let weak = owner.upcast_ref::<gtk::Widget>().downgrade();
-    WATCHERS.with(|w| w.borrow_mut().push((weak, std::rc::Rc::new(f))));
-}

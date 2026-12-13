@@ -94,13 +94,6 @@ impl Group {
             self.list.remove(&c);
         }
     }
-    pub fn is_empty(&self) -> bool {
-        self.list.first_child().is_none()
-    }
-    /// Hides the whole group (label, list and footer).
-    pub fn set_visible(&self, v: bool) {
-        self.root.set_visible(v);
-    }
 }
 
 fn prefix_icon(row: &adw::ActionRow, icon: Option<&str>) {
@@ -185,10 +178,6 @@ pub fn choice_row<T: Clone + PartialEq + 'static>(win: &Window, title: &str, ico
 }
 
 /// A text entry row.
-pub fn entry_row(title: &str, text: &str) -> adw::EntryRow {
-    adw::EntryRow::builder().title(title).text(text).build()
-}
-
 // ---------------------------------------------------------------- dialogs
 
 /// A bottom sheet / dialog listing `options`; the chosen one goes to `on` (ChoiceSheet).
@@ -247,29 +236,6 @@ pub fn confirm(win: &Window, title: &str, body: Option<&str>, confirm_label: &st
 }
 
 /// Like [confirm], with check boxes (e.g. "Also delete the files"); `on` gets their states.
-pub fn confirm_checks(win: &Window, title: &str, body: Option<&str>, checks: Vec<(String, bool)>, confirm_label: &str, destructive: bool, on: impl Fn(Vec<bool>) + 'static) {
-    let d = adw::AlertDialog::new(Some(title), body);
-    let b = gtk::Box::new(gtk::Orientation::Vertical, 4);
-    let boxes: Vec<gtk::CheckButton> = checks.iter().map(|(l, v)| gtk::CheckButton::builder().label(l).active(*v).build()).collect();
-    for c in &boxes {
-        if let Some(l) = c.child().and_downcast::<gtk::Label>() {
-            l.set_wrap(true);
-        }
-        b.append(c);
-    }
-    d.set_extra_child(Some(&b));
-    d.add_responses(&[("cancel", t("Cancel")), ("ok", confirm_label)]);
-    d.set_response_appearance("ok", if destructive { adw::ResponseAppearance::Destructive } else { adw::ResponseAppearance::Suggested });
-    d.set_default_response(Some("cancel"));
-    d.set_close_response("cancel");
-    d.connect_response(None, move |_, r| {
-        if r == "ok" {
-            on(boxes.iter().map(|c| c.is_active()).collect());
-        }
-    });
-    d.present(Some(win.widget()));
-}
-
 /// Asks for a line of text.
 pub fn prompt(win: &Window, title: &str, body: Option<&str>, initial: &str, placeholder: &str, confirm_label: &str, purpose: gtk::InputPurpose, on: impl Fn(String) + 'static) {
     let d = adw::AlertDialog::new(Some(title), body);
@@ -290,12 +256,6 @@ pub fn prompt(win: &Window, title: &str, body: Option<&str>, initial: &str, plac
 }
 
 /// A message with an OK button.
-pub fn message(win: &Window, title: &str, body: &str) {
-    let d = adw::AlertDialog::new(Some(title), Some(body));
-    d.add_response("ok", t("OK"));
-    d.present(Some(win.widget()));
-}
-
 // ---------------------------------------------------------------- states
 
 /// A centred message with an icon and optional button (MessageView).
@@ -328,79 +288,9 @@ pub fn loading() -> gtk::Widget {
 }
 
 /// "Couldn't load this" with the reason and a Retry button.
-pub fn error_view(err: &anyhow::Error, retry: impl Fn() + 'static) -> adw::StatusPage {
-    empty_with_button("dialog-warning-symbolic", t("Couldn't load this"), Some(&crate::api::humanize(err)), t("Retry"), retry)
-}
-
-/// A screen area that is loading, failed, or shows content. `load` runs on Tokio; `show` builds the
-/// content on the main loop. Call [Loader::reload] again to refresh.
-pub struct Loader<T: Send + 'static> {
-    pub stack: gtk::Stack,
-    load: Rc<dyn Fn() -> std::pin::Pin<Box<dyn Future<Output = anyhow::Result<T>> + Send>>>,
-    show: Rc<dyn Fn(T) -> gtk::Widget>,
-    quiet: std::cell::Cell<bool>,
-}
-
-impl<T: Send + 'static> Loader<T> {
-    pub fn new<F, Fut, S>(load: F, show: S) -> Rc<Self>
-    where
-        F: Fn() -> Fut + 'static,
-        Fut: Future<Output = anyhow::Result<T>> + Send + 'static,
-        S: Fn(T) -> gtk::Widget + 'static,
-    {
-        let stack = gtk::Stack::builder().vexpand(true).transition_type(gtk::StackTransitionType::Crossfade).build();
-        stack.add_named(&loading(), Some("loading"));
-        let me = Rc::new(Self { stack, load: Rc::new(move || Box::pin(load())), show: Rc::new(show), quiet: std::cell::Cell::new(false) });
-        me.reload();
-        me
-    }
-
-    /// Loads again; keeps the current content on screen while it loads (no spinner) once shown.
-    pub fn reload(self: &Rc<Self>) {
-        let fut = (self.load)();
-        let me = self.clone();
-        if self.stack.child_by_name("content").is_none() || !self.quiet.get() {
-            if self.stack.child_by_name("content").is_none() {
-                self.stack.set_visible_child_name("loading");
-            }
-        }
-        rt::spawn_local(async move {
-            let r = rt::run(fut).await;
-            me.quiet.set(true);
-            match r {
-                Ok(v) => {
-                    let w = (me.show)(v);
-                    if let Some(old) = me.stack.child_by_name("content") {
-                        me.stack.remove(&old);
-                    }
-                    me.stack.add_named(&w, Some("content"));
-                    me.stack.set_visible_child_name("content");
-                }
-                Err(e) => {
-                    if let Some(old) = me.stack.child_by_name("error") {
-                        me.stack.remove(&old);
-                    }
-                    let m2 = me.clone();
-                    let v = error_view(&e, move || m2.reload());
-                    me.stack.add_named(&v, Some("error"));
-                    me.stack.set_visible_child_name("error");
-                }
-            }
-        });
-    }
-}
-
 // ---------------------------------------------------------------- small pieces
 
 /// A small rounded chip ("Downloaded", "4K"). `kind`: "", "accent", "strong", "error", "warning", "ok".
-pub fn chip(text: &str, kind: &str) -> gtk::Label {
-    let l = gtk::Label::builder().label(text).css_classes(["chip"]).valign(gtk::Align::Center).build();
-    if !kind.is_empty() {
-        l.add_css_class(&format!("chip-{kind}"));
-    }
-    l
-}
-
 /// A 6px progress bar; `kind` "" (light), "accent", "error" or "warning".
 pub fn progress(fraction: f64, kind: &str) -> gtk::ProgressBar {
     let p = gtk::ProgressBar::builder().fraction(fraction.clamp(0.0, 1.0)).css_classes(["ctrl-progress"]).valign(gtk::Align::Center).build();
@@ -411,14 +301,6 @@ pub fn progress(fraction: f64, kind: &str) -> gtk::ProgressBar {
 }
 
 /// An 8px square status dot; `kind` "", "on", "error" or "warning".
-pub fn dot(kind: &str) -> gtk::Box {
-    let b = gtk::Box::builder().css_classes(["status-dot"]).valign(gtk::Align::Center).halign(gtk::Align::Center).build();
-    if !kind.is_empty() {
-        b.add_css_class(kind);
-    }
-    b
-}
-
 /// A wrapped body text label.
 pub fn text(s: &str, css: &[&str]) -> gtk::Label {
     let l = gtk::Label::builder().label(s).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).build();
@@ -484,16 +366,6 @@ pub fn spawn<T: Send + 'static>(win: &Window, fut: impl Future<Output = anyhow::
 }
 
 /// Like [spawn], with a toast `done` on success.
-pub fn act(win: &Window, fut: impl Future<Output = anyhow::Result<()>> + Send + 'static, done: &str, after: impl FnOnce() + 'static) {
-    let (w, done) = (win.clone(), done.to_string());
-    spawn(win, fut, move |_| {
-        if !done.is_empty() {
-            w.toast(&done);
-        }
-        after();
-    });
-}
-
 /// Copies `text` to the clipboard and says so.
 pub fn copy(win: &Window, text: &str) {
     win.widget().clipboard().set_text(text);
@@ -526,9 +398,9 @@ pub fn hero(label_text: &str, trailing: Option<&str>) -> (gtk::Box, gtk::Label, 
     card.set_margin_top(4);
     card.set_margin_bottom(14);
     let top = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    let l = gtk::Label::builder().label(label_text.to_uppercase()).xalign(0.0).hexpand(true).css_classes(["hero-label"]).build();
+    let l = gtk::Label::builder().label(label_text.to_uppercase()).xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["hero-label"]).build();
     top.append(&l);
-    let tr = gtk::Label::builder().label(trailing.unwrap_or("").to_uppercase()).css_classes(["hero-label"]).build();
+    let tr = gtk::Label::builder().label(trailing.unwrap_or("").to_uppercase()).ellipsize(gtk::pango::EllipsizeMode::End).xalign(1.0).css_classes(["hero-label"]).build();
     tr.set_visible(trailing.is_some());
     top.append(&tr);
     card.append(&top);
@@ -709,6 +581,7 @@ pub fn pick_date(win: &Window, title: &str, initial: Option<&str>, on: impl Fn(S
         let n: Vec<i32> = p.split('-').filter_map(|x| x.parse().ok()).collect();
         if n.len() == 3 {
             if let Ok(dt) = glib::DateTime::from_local(n[0], n[1], n[2], 12, 0, 0.0) {
+                #[allow(deprecated)]
                 cal.select_day(&dt);
             }
         }

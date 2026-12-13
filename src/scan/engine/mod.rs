@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Port of `scan/engine/*` and the image maths of `scan/ImageOps.kt`: page detection, perspective
 //! correction, filters and rotation, in plain Rust with no dependencies.
+#![allow(dead_code, unused_imports)]
 
 pub mod filters;
 pub mod geometry;

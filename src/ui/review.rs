@@ -252,14 +252,14 @@ pub fn upload_sheet(win: &Window) {
     btn.set_margin_bottom(16);
     body.append(&btn);
     {
-        let (rev, details_on, arrow, btn) = (rev.clone(), details_on.clone(), arrow.clone(), btn.clone());
+        let (rev, details_on, arrow, btn, meta_l) = (rev.clone(), details_on.clone(), arrow.clone(), btn.clone(), meta.clone());
         row.connect_activated(move |r| {
             let on = !details_on.get();
             details_on.set(on);
             rev.set_reveal_child(on);
             arrow.set_icon_name(Some(if on { "pan-up-symbolic" } else { "pan-down-symbolic" }));
             r.set_subtitle(if on { t("Leave anything you don't know on Automatic") } else { t("Optional: title, date, correspondent, tags…") });
-            widgets::set_label(&btn, if on { t("Upload with details") } else { t("Quick upload") });
+            widgets::set_label(&btn, if on && !meta_l.borrow().is_empty() { t("Upload with details") } else { t("Quick upload") });
         });
     }
     {

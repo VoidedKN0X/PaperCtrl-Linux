@@ -359,8 +359,6 @@ pub struct UiSettings {
     pub user: User,
     #[serde(default, deserialize_with = "nd")]
     pub settings: Value,
-    #[serde(default, deserialize_with = "nd")]
-    pub permissions: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]

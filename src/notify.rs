@@ -405,7 +405,3 @@ pub fn start(app: &adw::Application) {
     });
 }
 
-/// Whether PaperCtrl may show notifications (Phosh always lets apps notify; kept for the Settings row).
-pub fn blocked() -> bool {
-    false
-}
