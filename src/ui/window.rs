@@ -1,0 +1,199 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The one window (AppRoot.kt): a navigation stack (tabs at the bottom, pushed screens on top), toasts,
+//! and the app lock watching when you leave and come back. Without a server it shows the sign-in; a
+//! fresh navigation stack per server, so nothing from the previous server stays on screen.
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+use adw::prelude::*;
+
+use crate::data::servers;
+
+#[derive(Clone)]
+pub struct Window(Rc<Inner>);
+
+struct Inner {
+    win: adw::ApplicationWindow,
+    nav: adw::NavigationView,
+    toasts: adw::ToastOverlay,
+    tabs: RefCell<Option<adw::ViewStack>>,
+    /// The id of the server the tabs were built for.
+    built_for: RefCell<String>,
+    /// What a notification, shortcut or share asked for, opened once the app is unlocked.
+    pending: RefCell<Vec<String>>,
+    pending_files: RefCell<Vec<gtk::gio::File>>,
+    started: Cell<bool>,
+}
+
+thread_local! {
+    static CURRENT: RefCell<Option<Window>> = const { RefCell::new(None) };
+}
+
+impl Window {
+    pub fn new(app: &adw::Application) -> Self {
+        let nav = adw::NavigationView::new();
+        let toasts = adw::ToastOverlay::new();
+        toasts.set_child(Some(&nav));
+        let win = adw::ApplicationWindow::builder()
+            .application(app)
+            .title("PaperCtrl")
+            .default_width(400)
+            .default_height(800)
+            .width_request(360)
+            .height_request(294)
+            .content(&toasts)
+            .build();
+        // With background work on (uploads, the inbox reminder, ntfy), closing the window keeps it running.
+        win.connect_close_request(|w| {
+            if crate::notify::keeps_running() {
+                w.set_visible(false);
+                crate::ui::lock::on_background();
+                gtk::glib::Propagation::Stop
+            } else {
+                // The app holds itself for background work; nothing to do, so stop.
+                if let Some(app) = w.application() {
+                    app.quit();
+                }
+                gtk::glib::Propagation::Proceed
+            }
+        });
+        win.connect_is_active_notify(|w| {
+            if w.is_active() {
+                crate::ui::lock::on_foreground();
+            } else {
+                crate::ui::lock::on_background();
+            }
+        });
+        let this = Self(Rc::new(Inner {
+            win,
+            nav,
+            toasts,
+            tabs: RefCell::new(None),
+            built_for: RefCell::new(String::new()),
+            pending: RefCell::new(vec![]),
+            pending_files: RefCell::new(vec![]),
+            started: Cell::new(false),
+        }));
+        CURRENT.with(|c| c.replace(Some(this.clone())));
+        let w = this.clone();
+        servers::watch(&this.0.nav, move || w.session_changed());
+        this
+    }
+
+    pub fn current() -> Option<Window> {
+        CURRENT.with(|c| c.borrow().clone())
+    }
+    pub fn present(&self) {
+        self.0.win.present();
+    }
+    pub fn is_visible(&self) -> bool {
+        self.0.win.is_visible() && self.0.win.is_active()
+    }
+    pub fn widget(&self) -> &adw::ApplicationWindow {
+        &self.0.win
+    }
+    pub fn nav(&self) -> &adw::NavigationView {
+        &self.0.nav
+    }
+    pub fn push(&self, p: &adw::NavigationPage) {
+        self.0.nav.push(p);
+    }
+    pub fn pop(&self) {
+        self.0.nav.pop();
+    }
+    pub fn toast(&self, t: &str) {
+        let toast = adw::Toast::new(&gtk::glib::markup_escape_text(t));
+        toast.set_timeout(4);
+        self.0.toasts.add_toast(toast);
+    }
+    /// A toast with an action button ("Undo").
+    pub fn toast_action(&self, text: &str, button: &str, on: impl Fn() + 'static) {
+        let toast = adw::Toast::new(&gtk::glib::markup_escape_text(text));
+        toast.set_timeout(5);
+        toast.set_button_label(Some(button));
+        toast.connect_button_clicked(move |_| on());
+        self.0.toasts.add_toast(toast);
+    }
+    pub fn set_tabs(&self, s: Option<adw::ViewStack>) {
+        self.0.tabs.replace(s);
+    }
+    /// Shows a main tab ("inbox", "documents", "scan", "organise"), closing pushed screens.
+    pub fn select_tab(&self, name: &str) {
+        self.0.nav.pop_to_tag("home");
+        if let Some(s) = self.0.tabs.borrow().as_ref() {
+            s.set_visible_child_name(name);
+        }
+    }
+
+    /// True while the lock screen covers the app.
+    fn locked(&self) -> bool {
+        crate::data::lock::enabled() && !crate::data::lock::is_open()
+    }
+
+    /// Builds the main screen, or the sign-in when there's no server (and the lock screen over it when
+    /// the app lock is on).
+    pub fn start(&self) {
+        self.0.started.set(true);
+        self.rebuild();
+        if self.locked() {
+            crate::ui::lock::lock_screen(self);
+        }
+    }
+
+    fn rebuild(&self) {
+        let id = servers::active_server().map(|s| s.id).unwrap_or_default();
+        self.0.built_for.replace(id.clone());
+        if id.is_empty() {
+            self.set_tabs(None);
+            self.0.nav.replace(&[crate::ui::setup::first_page(self)]);
+        } else {
+            self.0.nav.replace(&[crate::ui::home::page(self)]);
+        }
+    }
+
+    /// The server list or the server in use changed: a fresh stack when it's another server.
+    fn session_changed(&self) {
+        if !self.0.started.get() || self.locked() {
+            return;
+        }
+        let id = servers::active_server().map(|s| s.id).unwrap_or_default();
+        if *self.0.built_for.borrow() != id {
+            self.rebuild();
+        }
+    }
+
+    /// The app was unlocked: open what was asked for while it was locked.
+    pub fn after_unlock(&self) {
+        let id = servers::active_server().map(|s| s.id).unwrap_or_default();
+        if *self.0.built_for.borrow() != id {
+            self.rebuild();
+        }
+        let files: Vec<_> = self.0.pending_files.borrow_mut().drain(..).collect();
+        if !files.is_empty() {
+            crate::ui::share::open(self, files);
+        }
+        let targets: Vec<_> = self.0.pending.borrow_mut().drain(..).collect();
+        for t in targets {
+            crate::ui::open_target(self, &t);
+        }
+    }
+
+    /// Opens a target now, or after unlocking.
+    pub fn open_target(&self, target: &str) {
+        if self.locked() {
+            self.0.pending.borrow_mut().push(target.to_string());
+        } else {
+            crate::ui::open_target(self, target);
+        }
+    }
+
+    /// Files shared to PaperCtrl: the share screen, after the PIN when the app lock is on.
+    pub fn open_files(&self, files: Vec<gtk::gio::File>) {
+        if self.locked() {
+            self.0.pending_files.borrow_mut().extend(files);
+        } else {
+            crate::ui::share::open(self, files);
+        }
+    }
+}

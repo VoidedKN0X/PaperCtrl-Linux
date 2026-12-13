@@ -1,0 +1,590 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The persistent upload queue (UploadQueue.kt, UploadWorker.kt). Items and their files survive app
+//! restarts; uploads run in the app's own process (also in the background with the window closed, and
+//! from login when something is waiting), wait for the server to be reachable and resume on their own.
+//!
+//! The list (`queue.json`) and each waiting file of at most 16 MB are sealed with the data key
+//! (data/sealed.rs). A sealed list that can't be opened turns `unreadable` on: nothing is written,
+//! deleted or uploaded then, until it can be opened again or is set aside.
+
+use std::collections::HashSet;
+use std::path::PathBuf;
+use std::sync::Mutex;
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+
+use crate::api::models::{TaskState, UploadMeta};
+use crate::api::{Kind, PaperlessError};
+use crate::data::{sealed, servers};
+use crate::i18n::{f, t};
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum Status {
+    Waiting,
+    Uploading,
+    Consuming,
+    Done,
+    Failed,
+}
+
+/// One file on its way to Paperless. Its payload lives in app-private storage until it's consumed.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Item {
+    pub id: String,
+    pub server_id: String,
+    /// File name sent to Paperless (and its title when none is set).
+    pub file_name: String,
+    pub mime_type: String,
+    pub size_bytes: i64,
+    #[serde(default)]
+    pub meta: UploadMeta,
+    pub status: Status,
+    /// 0..1 while uploading.
+    #[serde(default)]
+    pub progress: f32,
+    /// Set once the server accepted the file; from then on only its consumption is followed.
+    #[serde(default)]
+    pub task_id: Option<String>,
+    #[serde(default)]
+    pub document_id: Option<i64>,
+    #[serde(default)]
+    pub document_title: Option<String>,
+    /// Paperless' explanation when it failed, or why the app is waiting.
+    #[serde(default)]
+    pub message: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+impl Item {
+    pub fn is_active(&self) -> bool {
+        matches!(self.status, Status::Waiting | Status::Uploading | Status::Consuming)
+    }
+    /// Details can still change: nothing has been sent yet.
+    pub fn is_editable(&self) -> bool {
+        self.task_id.is_none() && matches!(self.status, Status::Waiting | Status::Failed)
+    }
+}
+
+struct State {
+    items: Vec<Item>,
+    loaded: bool,
+    unreadable: bool,
+    running: HashSet<String>,
+    waiting_unlock: HashSet<String>,
+}
+
+static STATE: std::sync::LazyLock<Mutex<State>> = std::sync::LazyLock::new(|| Mutex::new(State { items: vec![], loaded: false, unreadable: false, running: HashSet::new(), waiting_unlock: HashSet::new() }));
+
+/// Waiting files up to this size are encrypted; larger ones would have to be held in memory twice.
+const MAX_SEALED_PAYLOAD: u64 = 16 * 1024 * 1024;
+const DAY_MS: i64 = 24 * 60 * 60 * 1000;
+const FOLLOW_MS: i64 = 10 * 60 * 1000;
+
+fn dir() -> PathBuf {
+    crate::data::prefs::data_dir().join("upload-queue")
+}
+fn index() -> PathBuf {
+    dir().join("queue.json")
+}
+pub fn payload(id: &str) -> PathBuf {
+    dir().join(id).join("payload")
+}
+/// A fresh folder for files being prepared (copied in, merged into a PDF) before they're queued.
+pub fn new_staging_dir() -> PathBuf {
+    let d = crate::data::prefs::data_dir().join("upload-staging").join(uuid::Uuid::new_v4().to_string());
+    let _ = std::fs::create_dir_all(&d);
+    d
+}
+pub fn discard_staging(d: &std::path::Path) {
+    if d.parent() == Some(crate::data::prefs::data_dir().join("upload-staging").as_path()) {
+        let _ = std::fs::remove_dir_all(d);
+    }
+}
+
+fn now() -> i64 {
+    crate::fmt::now_ms()
+}
+
+pub fn items() -> Vec<Item> {
+    STATE.lock().map(|s| s.items.clone()).unwrap_or_default()
+}
+pub fn get(id: &str) -> Option<Item> {
+    items().into_iter().find(|i| i.id == id)
+}
+pub fn loaded() -> bool {
+    STATE.lock().map(|s| s.loaded).unwrap_or(false)
+}
+pub fn unreadable() -> bool {
+    STATE.lock().map(|s| s.unreadable).unwrap_or(false)
+}
+
+// ---------------------------------------------------------------- watchers (main thread)
+
+thread_local! {
+    static WATCHERS: std::cell::RefCell<Vec<(gtk::glib::WeakRef<gtk::Widget>, std::rc::Rc<dyn Fn()>)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+pub fn watch(owner: &impl gtk::prelude::IsA<gtk::Widget>, f: impl Fn() + 'static) {
+    use gtk::prelude::*;
+    let weak = owner.upcast_ref::<gtk::Widget>().downgrade();
+    WATCHERS.with(|w| w.borrow_mut().push((weak, std::rc::Rc::new(f))));
+}
+
+/// Tells the screens (on the main loop) that the queue changed.
+fn changed() {
+    gtk::glib::MainContext::default().invoke(|| {
+        let list: Vec<_> = WATCHERS.with(|w| {
+            let mut w = w.borrow_mut();
+            w.retain(|(r, _)| r.upgrade().is_some());
+            w.iter().map(|(_, f)| f.clone()).collect()
+        });
+        for f in list {
+            f();
+        }
+        crate::notify::queue_changed();
+    });
+}
+
+// ---------------------------------------------------------------- storage
+
+fn write_index(list: &[Item]) {
+    if let Ok(j) = serde_json::to_vec(list) {
+        let _ = sealed::write(sealed::key(true).as_ref(), &index(), &j);
+    }
+}
+
+/// The saved queue, or None when it's a sealed file that can't be opened.
+fn read_index(key: Option<&[u8; 32]>) -> Option<Vec<Item>> {
+    let Ok(bytes) = std::fs::read(index()) else { return Some(vec![]) };
+    let plain = if sealed::is_sealed(&bytes) { sealed::open(key?, &bytes).ok()? } else { bytes };
+    Some(serde_json::from_slice(&plain).unwrap_or_default())
+}
+
+fn seal_payload(key: &[u8; 32], id: &str) {
+    let p = payload(id);
+    if p.metadata().is_ok_and(|m| m.len() <= MAX_SEALED_PAYLOAD) && !sealed::is_sealed_file(&p) {
+        sealed::seal_in_place(key, &p);
+    }
+}
+
+fn mutate(f: impl FnOnce(&mut Vec<Item>)) {
+    {
+        let Ok(mut s) = STATE.lock() else { return };
+        // Nothing is changed or written while the saved queue can't be opened.
+        if s.unreadable || !s.loaded {
+            return;
+        }
+        f(&mut s.items);
+        write_index(&s.items);
+    }
+    changed();
+}
+
+fn update(id: &str, f: impl FnOnce(&mut Item)) -> Option<Item> {
+    let mut out = None;
+    mutate(|list| {
+        if let Some(i) = list.iter_mut().find(|i| i.id == id) {
+            f(i);
+            i.updated_at = now();
+            out = Some(i.clone());
+        }
+    });
+    out
+}
+
+/// Reads the saved queue (once per app start, and again for "Try again"). Finished items older than a
+/// week and folders no longer listed are removed, anything that was mid-upload starts over, and every
+/// unfinished item is scheduled. A sealed queue that can't be opened is left exactly as it is.
+fn load() {
+    let key = sealed::key(true);
+    let saved = read_index(key.as_ref());
+    let Some(saved) = saved else {
+        if let Ok(mut s) = STATE.lock() {
+            s.items.clear();
+            s.unreadable = true;
+            s.loaded = true;
+        }
+        changed();
+        return;
+    };
+    let n = now();
+    let fixed: Vec<Item> = saved
+        .iter()
+        .filter(|i| !(i.status == Status::Done && n - i.updated_at > 7 * DAY_MS))
+        .cloned()
+        .map(|mut i| {
+            if i.status == Status::Uploading {
+                i.status = Status::Waiting;
+                i.progress = 0.0;
+            }
+            i
+        })
+        .collect();
+    if fixed != saved || (key.is_some() && index().exists() && !sealed::is_sealed_file(&index())) {
+        write_index(&fixed);
+    }
+    let ids: HashSet<&str> = fixed.iter().map(|i| i.id.as_str()).collect();
+    if let Ok(rd) = std::fs::read_dir(dir()) {
+        for e in rd.flatten() {
+            if e.path().is_dir() && !ids.contains(e.file_name().to_string_lossy().as_ref()) {
+                let _ = std::fs::remove_dir_all(e.path());
+            }
+        }
+    }
+    if let Some(k) = &key {
+        for i in &fixed {
+            seal_payload(k, &i.id);
+        }
+    }
+    let active: Vec<String> = fixed.iter().filter(|i| i.is_active()).map(|i| i.id.clone()).collect();
+    if let Ok(mut s) = STATE.lock() {
+        s.items = fixed;
+        s.unreadable = false;
+        s.loaded = true;
+    }
+    changed();
+    for id in active {
+        schedule(id, 0);
+    }
+}
+
+/// Reads the queue in the background when the app starts. Leftover staging folders belong to shares
+/// that never finished and are deleted.
+pub fn start() {
+    let _ = std::fs::remove_dir_all(crate::data::prefs::data_dir().join("upload-staging"));
+    crate::rt::rt().spawn_blocking(load);
+}
+
+/// "Try again" on the unreadable-queue notice.
+pub fn reload() {
+    crate::rt::rt().spawn_blocking(|| {
+        if unreadable() {
+            load();
+        }
+    });
+}
+
+/// "Start empty": moves the queue that can't be opened aside (kept, not deleted).
+pub fn set_aside() -> bool {
+    let Ok(mut s) = STATE.lock() else { return false };
+    if !s.unreadable {
+        return true;
+    }
+    let aside = crate::data::prefs::data_dir().join(format!("upload-queue.unreadable-{}", now()));
+    if std::fs::rename(dir(), aside).is_ok() {
+        let _ = std::fs::create_dir_all(dir());
+        s.items.clear();
+        s.unreadable = false;
+        drop(s);
+        changed();
+        true
+    } else {
+        false
+    }
+}
+
+/// Moves `file` into the queue and starts uploading it as soon as the server can be reached.
+pub fn enqueue(server_id: &str, file: &std::path::Path, file_name: &str, mime: &str, meta: UploadMeta) -> anyhow::Result<Item> {
+    if unreadable() {
+        anyhow::bail!("the upload queue can't be opened");
+    }
+    let id = uuid::Uuid::new_v4().to_string();
+    let target = payload(&id);
+    std::fs::create_dir_all(target.parent().expect("parent"))?;
+    if std::fs::rename(file, &target).is_err() {
+        std::fs::copy(file, &target)?;
+        let _ = std::fs::remove_file(file);
+    }
+    let size = target.metadata().map(|m| m.len() as i64).unwrap_or(0);
+    if let Some(k) = sealed::key(true) {
+        seal_payload(&k, &id);
+    }
+    let item = Item {
+        id: id.clone(),
+        server_id: server_id.to_string(),
+        file_name: file_name.to_string(),
+        mime_type: mime.to_string(),
+        size_bytes: size,
+        meta,
+        status: Status::Waiting,
+        progress: 0.0,
+        task_id: None,
+        document_id: None,
+        document_title: None,
+        message: None,
+        created_at: now(),
+        updated_at: now(),
+    };
+    let it = item.clone();
+    mutate(move |l| l.push(it));
+    schedule(id, 0);
+    Ok(item)
+}
+
+pub fn update_meta(id: &str, meta: UploadMeta) {
+    update(id, |i| {
+        if i.is_editable() {
+            i.meta = meta;
+        }
+    });
+}
+
+/// Tries a failed or waiting item again now. A failed upload is sent again from the start.
+pub fn retry(id: &str) {
+    let Some(item) = get(id) else { return };
+    if !payload(id).exists() && item.task_id.is_none() {
+        update(id, |i| {
+            i.status = Status::Failed;
+            i.message = Some(t("The file is no longer on this phone. Remove this item and share or scan it again.").into());
+        });
+        return;
+    }
+    update(id, |i| {
+        let restart = i.status == Status::Failed;
+        i.status = if restart || i.task_id.is_none() { Status::Waiting } else { Status::Consuming };
+        if restart {
+            i.task_id = None;
+        }
+        i.progress = 0.0;
+        i.message = None;
+    });
+    if item.status != Status::Done {
+        schedule(id.to_string(), 0);
+    }
+}
+
+pub fn remove(id: &str) {
+    if unreadable() {
+        return;
+    }
+    let _ = std::fs::remove_dir_all(dir().join(id));
+    mutate(|l| l.retain(|i| i.id != id));
+    crate::notify::cancel_item(id);
+}
+
+/// Drops everything queued for a server that was removed from the phone.
+pub fn remove_server(server_id: &str) {
+    let gone: Vec<String> = items().into_iter().filter(|i| i.server_id == server_id).map(|i| i.id).collect();
+    if gone.is_empty() {
+        return;
+    }
+    mutate(|l| l.retain(|i| i.server_id != server_id));
+    for id in gone {
+        let _ = std::fs::remove_dir_all(dir().join(&id));
+        crate::notify::cancel_item(&id);
+    }
+}
+
+pub fn clear_finished() {
+    let done: Vec<String> = items().into_iter().filter(|i| i.status == Status::Done).map(|i| i.id).collect();
+    for id in &done {
+        let _ = std::fs::remove_dir_all(dir().join(id));
+    }
+    mutate(|l| l.retain(|i| i.status != Status::Done));
+}
+
+/// Sends the uploads that were waiting for an unlock right away.
+pub fn resume_after_unlock() {
+    let ids: Vec<String> = STATE.lock().map(|mut s| s.waiting_unlock.drain().collect()).unwrap_or_default();
+    for id in ids {
+        if get(&id).is_some_and(|i| i.is_active()) {
+            schedule(id, 0);
+        }
+    }
+}
+
+// ---------------------------------------------------------------- the worker
+
+/// Runs the upload of `id` on Tokio after `delay` seconds (one worker per item).
+fn schedule(id: String, delay: u64) {
+    {
+        let Ok(mut s) = STATE.lock() else { return };
+        if !s.running.insert(id.clone()) {
+            return;
+        }
+    }
+    crate::rt::rt().spawn(async move {
+        if delay > 0 {
+            tokio::time::sleep(Duration::from_secs(delay)).await;
+        }
+        let next = work(&id).await;
+        if let Ok(mut s) = STATE.lock() {
+            s.running.remove(&id);
+        }
+        match next {
+            Next::Done => {}
+            Next::Retry(after) => schedule(id, after),
+            Next::Unlock => {
+                if let Ok(mut s) = STATE.lock() {
+                    s.waiting_unlock.insert(id);
+                }
+            }
+        }
+    });
+}
+
+enum Next {
+    Done,
+    Retry(u64),
+    Unlock,
+}
+
+fn backoff(item: &Item) -> u64 {
+    // 30 s, doubling with every try that found the server away, up to 10 minutes.
+    let tries = item.message.as_deref().map(|_| 1).unwrap_or(0);
+    (30u64 << tries.min(4)).min(600)
+}
+
+async fn work(id: &str) -> Next {
+    let Some(start) = get(id) else { return Next::Done };
+    if !start.is_active() {
+        return Next::Done;
+    }
+    // The server was removed from the phone: nothing may be sent anywhere, and its file goes too.
+    let list = servers::all();
+    if !list.is_empty() && !list.iter().any(|s| s.id == start.server_id) {
+        remove_server(&start.server_id);
+        return Next::Done;
+    }
+    if servers::sealed_shut() {
+        // The app lock keeps the token encrypted until PaperCtrl is unlocked again: wait, don't fail.
+        update(id, |i| i.message = Some(t("Waiting for you to unlock PaperCtrl").into()));
+        return Next::Unlock;
+    }
+    let Some(client) = servers::client_for(&start.server_id) else {
+        return fail(&start, t("The server this was meant for was removed from PaperCtrl."));
+    };
+    let mut item = start;
+    if item.task_id.is_none() {
+        let p = payload(id);
+        if !p.exists() {
+            return fail(&item, t("The file is no longer on this phone. Remove this item and share or scan it again."));
+        }
+        let data = match std::fs::read(&p).map_err(anyhow::Error::from).and_then(|b| if sealed::is_sealed(&b) { sealed::key(false).ok_or_else(|| anyhow::anyhow!("no key")).and_then(|k| Ok(sealed::open(&k, &b)?)) } else { Ok(b) }) {
+            Ok(d) => d,
+            // Kept on the phone, not deleted: "Try again" reads it once more.
+            Err(_) => return fail(&item, t("This file is stored encrypted on this phone and couldn't be opened. It has been kept: tap Retry to try again, or remove this item and share or scan it again.")),
+        };
+        let Some(i) = update(id, |i| {
+            i.status = Status::Uploading;
+            i.progress = 0.0;
+            i.message = None;
+        }) else {
+            return Next::Done;
+        };
+        item = i;
+        crate::notify::progress(&item, true);
+        let pid = id.to_string();
+        let last = std::sync::Arc::new(Mutex::new(0i64));
+        let r = client
+            .post_document(data, &item.file_name, &item.mime_type, &item.meta, move |sent, total| {
+                let p = if total > 0 { sent as f32 / total as f32 } else { 0.0 };
+                if let Ok(mut s) = STATE.lock() {
+                    if let Some(i) = s.items.iter_mut().find(|i| i.id == pid) {
+                        i.progress = p;
+                    }
+                }
+                let n = now();
+                if let Ok(mut l) = last.lock() {
+                    if n - *l > 500 {
+                        *l = n;
+                        changed();
+                    }
+                }
+            })
+            .await;
+        let task = match r {
+            Ok(t) => t,
+            Err(e) => return handle_error(&item, e),
+        };
+        let Some(i) = update(id, |i| {
+            i.status = Status::Consuming;
+            i.task_id = Some(task);
+            i.progress = 1.0;
+        }) else {
+            return Next::Done;
+        };
+        item = i;
+    }
+    crate::notify::progress(&item, false);
+    follow(&client, item).await
+}
+
+/// Polls the consumption task: quickly at first, then less often, for up to 10 minutes.
+async fn follow(client: &crate::api::Client, start: Item) -> Next {
+    let Some(task_id) = start.task_id.clone() else { return Next::Retry(30) };
+    let until = now() + FOLLOW_MS;
+    let mut wait = 1500u64;
+    while now() < until {
+        let status = match client.task(&task_id).await {
+            Ok(s) => s,
+            Err(e) => return handle_error(&start, e),
+        };
+        match status.as_ref().map(|s| s.state) {
+            Some(TaskState::Success) => {
+                let doc = status.and_then(|s| s.document_id);
+                let title = match doc {
+                    Some(d) => client.document_title(d).await,
+                    None => None,
+                };
+                let done = update(&start.id, |i| {
+                    i.status = Status::Done;
+                    i.document_id = doc;
+                    i.document_title = title.clone();
+                    i.progress = 1.0;
+                    i.message = None;
+                })
+                .unwrap_or(start.clone());
+                // Scans and shared files don't linger on the phone once Paperless has them.
+                let _ = std::fs::remove_file(payload(&start.id));
+                crate::notify::added(&done, title);
+                return Next::Done;
+            }
+            Some(TaskState::Failure) => {
+                let s = status.expect("status");
+                let msg = s.message.or_else(|| s.duplicate_of.map(|d| f("It is a duplicate of document #{n}.", &[("n", &d)]))).unwrap_or_else(|| t("Paperless couldn't add this document.").into());
+                return fail(&start, &msg);
+            }
+            _ => {}
+        }
+        tokio::time::sleep(Duration::from_millis(wait)).await;
+        wait = ((wait as f64 * 1.5) as u64).min(15_000);
+    }
+    // Still processing (a long OCR run, or a busy server): check again later.
+    update(&start.id, |i| i.message = Some(t("Paperless is still processing it; checking again shortly").into()));
+    Next::Retry(60)
+}
+
+fn handle_error(item: &Item, e: anyhow::Error) -> Next {
+    let p = crate::api::classify(&e);
+    let permanent = e.downcast_ref::<PaperlessError>().is_some()
+        && matches!(p.kind, Kind::BadToken | Kind::Forbidden | Kind::TooLarge | Kind::Unexpected | Kind::NotFound | Kind::NotPaperless | Kind::CleartextBlocked | Kind::TooOld | Kind::NoUploadTask | Kind::DifferentServer | Kind::TooManyRedirects);
+    if permanent {
+        return fail(item, &p.message());
+    }
+    // Offline, server down, certificate trouble, throttled, 5xx: wait and try again.
+    let waiting = if e.downcast_ref::<PaperlessError>().is_none() { t("Waiting for the server to be reachable").to_string() } else { p.message() };
+    let after = backoff(item);
+    update(&item.id, |i| {
+        i.status = if i.task_id.is_none() { Status::Waiting } else { Status::Consuming };
+        i.progress = 0.0;
+        i.message = Some(waiting);
+    });
+    crate::notify::progress_done(&item.id);
+    Next::Retry(after)
+}
+
+fn fail(item: &Item, message: &str) -> Next {
+    let failed = update(&item.id, |i| {
+        i.status = Status::Failed;
+        i.progress = 0.0;
+        i.message = Some(message.to_string());
+    })
+    .unwrap_or(item.clone());
+    crate::notify::failed(&failed, message);
+    Next::Done
+}

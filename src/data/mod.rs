@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: GPL-3.0-only
+pub mod files;
+pub mod keys;
+pub mod lock;
+pub mod metadata;
+pub mod prefs;
+pub mod query;
+pub mod queue;
+pub mod sealed;
+pub mod servers;
+
+/// A server was removed from the phone: its queued uploads, cached lists, kept documents and viewed
+/// files go too. Everything on the server stays.
+pub fn forget_server(id: &str) {
+    queue::remove_server(id);
+    files::list_clear(id);
+    files::offline_clear(id);
+    files::clear_viewed();
+    metadata::invalidate(id);
+}

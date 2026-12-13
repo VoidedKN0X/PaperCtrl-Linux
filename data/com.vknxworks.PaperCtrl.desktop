@@ -1,0 +1,35 @@
+[Desktop Entry]
+Type=Application
+Name=PaperCtrl
+GenericName=Document scanner
+Comment=Scan paper into Paperless-ngx and browse your documents
+Exec=paperctrl %U
+Icon=com.vknxworks.PaperCtrl
+Terminal=false
+Categories=Office;Scanning;Network;GTK;
+Keywords=Paperless;Paperless-ngx;scanner;scan;documents;PDF;OCR;
+MimeType=application/pdf;image/jpeg;image/png;image/webp;image/tiff;image/gif;image/heic;text/plain;text/csv;text/html;text/rtf;message/rfc822;application/msword;application/vnd.ms-excel;application/vnd.ms-powerpoint;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.openxmlformats-officedocument.presentationml.presentation;application/vnd.oasis.opendocument.text;application/vnd.oasis.opendocument.spreadsheet;application/vnd.oasis.opendocument.presentation;
+StartupNotify=true
+X-Purism-FormFactor=Workstation;Mobile;
+Actions=scan;inbox;search;
+
+[Desktop Action scan]
+Name=Scan
+Name[nl]=Scannen
+Name[fr]=Scanner
+Name[de]=Scannen
+Exec=paperctrl --open scan
+
+[Desktop Action inbox]
+Name=Inbox
+Name[nl]=Inbox
+Name[fr]=Réception
+Name[de]=Posteingang
+Exec=paperctrl --open inbox
+
+[Desktop Action search]
+Name=Search
+Name[nl]=Zoeken
+Name[fr]=Rechercher
+Name[de]=Suchen
+Exec=paperctrl --open search

@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: GPL-3.0-only
+pub mod bulk;
+pub mod details;
+pub mod doclist;
+pub mod document;
+pub mod documents;
+pub mod home;
+pub mod inbox;
+pub mod lock;
+pub mod meta;
+pub mod organise;
+pub mod pages;
+pub mod queue_screen;
+pub mod review;
+pub mod scan_tab;
+pub mod scanner;
+pub mod settings;
+pub mod setup;
+pub mod share;
+pub mod util;
+pub mod viewer;
+pub mod widgets;
+pub mod window;
+pub mod you;
+
+use window::Window;
+
+/// Opens what a notification, a shortcut or PAPERCTRL_PAGE points at: "queue", "scan", "inbox",
+/// "search", "document/<id>", or a screen name for testing.
+pub fn open_target(win: &Window, target: &str) {
+    if crate::data::servers::active_server().is_none() {
+        return;
+    }
+    let parts: Vec<&str> = target.split('/').collect();
+    match parts[0] {
+        "inbox" | "documents" | "organise" if parts.len() == 1 => win.select_tab(parts[0]),
+        "scan" => {
+            win.select_tab("scan");
+            scanner::open(win, None);
+        }
+        "scan-tab" => win.select_tab("scan"),
+        "search" => documents::focus_search(win),
+        "queue" => queue_screen::open(win),
+        "document" => {
+            if let Some(id) = parts.get(1).and_then(|x| x.parse::<i64>().ok()) {
+                document::open(win, id);
+            }
+        }
+        "review" => review::open(win),
+        "you" => you::open(win),
+        "servers" => you::servers_screen(win),
+        "settings" => settings::open(win),
+        "add-server" => setup::open(win),
+        "app-lock" => lock::pin_request(win, lock::Request::Enable, || {}),
+        "offline" => organise::open_offline(win),
+        _ => {}
+    }
+}

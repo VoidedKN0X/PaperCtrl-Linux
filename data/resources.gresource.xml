@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/com/vknxworks/PaperCtrl">
+    <file alias="style.css">style.css</file>
+    <file alias="theme-light.css">theme-light.css</file>
+    <file alias="theme-dark.css">theme-dark.css</file>
+    <file alias="icons/scalable/actions/paper-asn-symbolic.svg">icons/actions/paper-asn-symbolic.svg</file>
+    <file alias="icons/scalable/actions/paper-category-symbolic.svg">icons/actions/paper-category-symbolic.svg</file>
+    <file alias="icons/scalable/actions/paper-crop-symbolic.svg">icons/actions/paper-crop-symbolic.svg</file>
+    <file alias="icons/scalable/actions/paper-done-all-symbolic.svg">icons/actions/paper-done-all-symbolic.svg</file>
+    <file alias="icons/scalable/actions/paper-filter-symbolic.svg">icons/actions/paper-filter-symbolic.svg</file>
+    <file alias="icons/scalable/actions/paper-inbox-symbolic.svg">icons/actions/paper-inbox-symbolic.svg</file>
+    <file alias="icons/scalable/actions/paper-merge-symbolic.svg">icons/actions/paper-merge-symbolic.svg</file>
+    <file alias="icons/scalable/actions/paper-note-symbolic.svg">icons/actions/paper-note-symbolic.svg</file>
+    <file alias="icons/scalable/actions/paper-qr-symbolic.svg">icons/actions/paper-qr-symbolic.svg</file>
+    <file alias="icons/scalable/actions/paper-scan-symbolic.svg">icons/actions/paper-scan-symbolic.svg</file>
+    <file alias="icons/scalable/actions/paper-tag-symbolic.svg">icons/actions/paper-tag-symbolic.svg</file>
+    <file alias="icons/scalable/actions/paper-torch-symbolic.svg">icons/actions/paper-torch-symbolic.svg</file>
+    <file alias="icons/scalable/actions/paper-upload-symbolic.svg">icons/actions/paper-upload-symbolic.svg</file>
+  </gresource>
+</gresources>
