@@ -24,17 +24,36 @@ static BACKGROUND: AtomicBool = AtomicBool::new(false);
 
 pub const APP_ID: &str = "com.vknxworks.PaperCtrl";
 
+/// The id this run uses: PAPERCTRL_TEST=1 gives a test instance its own app id, D-Bus name and keyring
+/// items, so it never talks to your own running PaperCtrl or its keys.
+pub fn app_id() -> &'static str {
+    static ID: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+    ID.get_or_init(|| if std::env::var_os("PAPERCTRL_TEST").is_some_and(|v| v == "1") { "com.vknxworks.PaperCtrl.Test" } else { APP_ID })
+}
+
+/// A short tick through feedbackd, as Android's haptic feedback ("button-pressed", "button-released").
+pub fn haptic(event: &'static str) {
+    let send = move |p: &gio::DBusProxy| {
+        let hints = gtk::glib::VariantDict::new(None).end();
+        p.call("TriggerFeedback", Some(&(app_id(), event, hints, -1i32).to_variant()), gio::DBusCallFlags::NONE, 1000, gio::Cancellable::NONE, |_| {});
+    };
+    gio::DBusProxy::for_bus(gio::BusType::Session, gio::DBusProxyFlags::DO_NOT_LOAD_PROPERTIES | gio::DBusProxyFlags::DO_NOT_CONNECT_SIGNALS, None, "org.sigxcpu.Feedback", "/org/sigxcpu/Feedback", "org.sigxcpu.Feedback", gio::Cancellable::NONE, move |r| {
+        if let Ok(p) = r {
+            send(&p);
+        }
+    });
+}
+
 fn main() -> gtk::glib::ExitCode {
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::try_from_env("PAPERCTRL_LOG").unwrap_or_else(|_| "warn,paperctrl=info".into()))
         .init();
     let _ = rt::rt();
     gio::resources_register_include!("paperctrl.gresource").expect("bundled resources");
-    let app = adw::Application::builder().application_id(APP_ID).flags(gio::ApplicationFlags::HANDLES_OPEN | gio::ApplicationFlags::HANDLES_COMMAND_LINE).build();
+    let app = adw::Application::builder().application_id(app_id()).flags(gio::ApplicationFlags::HANDLES_OPEN | gio::ApplicationFlags::HANDLES_COMMAND_LINE).build();
     app.connect_startup(|app| {
         let p = data::prefs::load();
-        theme::init("/com/vknxworks/PaperCtrl", &p.theme);
-        theme::set_options(p.system_accent, p.reduce_transparency);
+        theme::init("/com/vknxworks/PaperCtrl", &p.theme, p.wallpaper_colour, p.reduce_transparency);
         if let Some(d) = gtk::gdk::Display::default() {
             gtk::IconTheme::for_display(&d).add_resource_path("/com/vknxworks/PaperCtrl/icons");
         }

@@ -64,8 +64,15 @@ with the Paperless-ngx project.
   sealed with AES-256-GCM under a key held in your keyring
 - **Back up and restore** PaperCtrl's own settings to a file (never servers, logins, tokens,
   certificates or the app lock)
-- **Appearance**: follow the system, light, dark or pure black; the phone's accent colour or PaperCtrl's
-  violet; reduce transparency
+- **Ctrl Tonal look**, as in PaperCtrl 0.20 for Android: every screen built from deep tones of one colour
+  family (soft light ones in light mode), cards and settings lists as solid rounded blocks one tone above
+  the background with row icons in small tiles, open hero numbers, Android-style top bars with a square
+  back button, and the floating pill tab bar (see-through in the bar tone; the selected tab on a soft
+  accent pill with its name). Follow the system, light, dark or pure black. **Colour from wallpaper**
+  (on by default) takes the tones from the phone's accent colour, otherwise from PaperCtrl's violet;
+  **Reduce transparency** makes the tab bar solid. Switches and tabs tick through feedbackd. The phone's
+  own fonts only
+- **A hidden easter egg** while reviewing scans
 - **English, Dutch, French and German**: the app follows your phone's language
 
 ## Install
@@ -104,6 +111,12 @@ scripts/make-release.sh                     # the release tarball
 
 Translations come from the Android app's strings: `python3 -I scripts/i18n.py table . <android-res-dir>`
 writes `data/i18n/{nl,fr,de}.json` (with `data/i18n/manual-*.json` for Linux-only text).
+The app icon is made from the Android launcher layers: `python3 -I scripts/make-icon.py <android-res-dir>/
+data/icons/com.vknxworks.PaperCtrl.png night`.
+
+For checking screens on a device: `PAPERCTRL_TEST=1` runs a test instance with its own app id
+(`com.vknxworks.PaperCtrl.Test`) and keyring items, `PAPERCTRL_TAB=inbox|documents|scan|organise` opens a
+tab and `PAPERCTRL_PAGE=you|settings|…` a screen; use a temporary `XDG_CONFIG_HOME`/`XDG_DATA_HOME`.
 
 ## Licence
 
@@ -121,4 +134,10 @@ launcher shortcuts are the actions of the app's menu entry, and background work 
 process, which keeps running with the window closed and starts at login while uploads wait, the inbox
 reminder or push is on. Fingerprint unlock uses fprintd, and resetting a forgotten PIN asks for the
 fingerprint when one is enrolled (Phosh has no screen-lock prompt for apps). The ASN reader uses zbar,
-which reads QR codes and the common 1D barcodes but not Data Matrix labels.
+which reads QR codes and the common 1D barcodes but not Data Matrix labels. **Colour from wallpaper**:
+Phosh offers apps no wallpaper colours (Material You), so PaperCtrl works its tones out from the accent
+colour chosen in the phone's settings (libadwaita's system accent) the same way Android does from its own
+colour. **The app icon** is the Android one on its dark tile: a desktop icon can't switch between the
+light and dark tile with the theme, and Phosh has no themed (monochrome) icons. **The theme choice**
+(System, Light, Dark, Pure black) stays in Settings, while Android 0.20 only follows the phone: Phosh
+apps can be asked for their own.

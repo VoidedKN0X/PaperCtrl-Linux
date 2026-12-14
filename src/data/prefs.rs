@@ -12,8 +12,10 @@ use serde::{Deserialize, Serialize};
 pub struct Prefs {
     /// "system", "light", "dark" or "black".
     pub theme: String,
-    /// The phone's accent colour instead of PaperCtrl's violet (Android: colour from wallpaper).
-    pub system_accent: bool,
+    /// "Colour from wallpaper" (on by default since Ctrl Island): the tones come from the phone's accent
+    /// colour instead of PaperCtrl's violet. A new key, so the old switch (off by default before)
+    /// doesn't carry over, as on Android.
+    pub wallpaper_colour: bool,
     /// Solid panels instead of glass.
     pub reduce_transparency: bool,
     /// Last filter picked in the scanner, used for new pages (ScanFilter name).
@@ -51,7 +53,7 @@ impl Default for Prefs {
     fn default() -> Self {
         Self {
             theme: "system".into(),
-            system_accent: false,
+            wallpaper_colour: true,
             reduce_transparency: false,
             scan_filter: "ENHANCED".into(),
             auto_capture: true,

@@ -19,14 +19,35 @@ pub const BOTTOM_CLEARANCE: i32 = 96;
 
 // ---------------------------------------------------------------- pages
 
-/// A pushed screen: header with back button and title, `content` below (put it in [scroll] yourself
-/// when it should scroll). Returns the page and its header (for actions).
+/// A pushed screen with Android's CtrlBackBar on top (a 44 square back button with a thin edge, the
+/// title on the left in bold), `content` below (put it in [scroll] yourself when it should scroll).
+/// Returns the page and its header (for actions: pack_end). The title follows the page's title.
 pub fn page(title: &str, content: &impl IsA<gtk::Widget>) -> (adw::NavigationPage, adw::HeaderBar) {
-    let header = adw::HeaderBar::new();
+    let header = back_bar();
     let tv = adw::ToolbarView::new();
-    tv.add_top_bar(&header);
+    tv.add_top_bar(&header.0);
     tv.set_content(Some(content));
-    (adw::NavigationPage::builder().title(if title.is_empty() { "PaperCtrl" } else { title }).child(&tv).build(), header)
+    let page = adw::NavigationPage::builder().title(if title.is_empty() { "PaperCtrl" } else { title }).child(&tv).build();
+    let tl = header.1;
+    tl.set_label(title);
+    tl.set_visible(!title.is_empty());
+    page.connect_title_notify(move |p| {
+        tl.set_label(&p.title());
+        tl.set_visible(true);
+    });
+    (page, header.0)
+}
+
+/// CtrlBackBar: the header bar with the square back button and the left-aligned bold title label.
+pub fn back_bar() -> (adw::HeaderBar, gtk::Label) {
+    let hb = adw::HeaderBar::builder().show_back_button(false).show_start_title_buttons(false).show_end_title_buttons(false).css_classes(["ctrl-backbar"]).build();
+    hb.set_title_widget(Some(&gtk::Box::new(gtk::Orientation::Horizontal, 0)));
+    let back = gtk::Button::builder().icon_name("go-previous-symbolic").tooltip_text(t("Back")).css_classes(["square-button", "back-button"]).valign(gtk::Align::Center).build();
+    back.set_action_name(Some("navigation.pop"));
+    hb.pack_start(&back);
+    let tl = gtk::Label::builder().xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-title"]).valign(gtk::Align::Center).build();
+    hb.pack_start(&tl);
+    (hb, tl)
 }
 
 /// A vertical box in a scrolled, width-clamped column (the usual screen body).
@@ -96,11 +117,17 @@ impl Group {
     }
 }
 
+/// A row's icon in its small rounded tile (GroupRow: 36, corners 12, the raised tone).
+pub fn row_tile(name: &str) -> gtk::Image {
+    let i = gtk::Image::from_icon_name(name);
+    i.add_css_class("row-tile");
+    i.set_valign(gtk::Align::Center);
+    i
+}
+
 fn prefix_icon(row: &adw::ActionRow, icon: Option<&str>) {
     if let Some(i) = icon {
-        let img = gtk::Image::from_icon_name(i);
-        img.add_css_class("dim-label");
-        row.add_prefix(&img);
+        row.add_prefix(&row_tile(i));
     }
 }
 
@@ -150,11 +177,13 @@ pub fn switch_row(title: &str, subtitle: Option<&str>, icon: Option<&str>, activ
         r.set_subtitle(&glib::markup_escape_text(s));
     }
     if let Some(i) = icon {
-        let img = gtk::Image::from_icon_name(i);
-        img.add_css_class("dim-label");
-        r.add_prefix(&img);
+        r.add_prefix(&row_tile(i));
     }
-    r.connect_active_notify(move |r| on(r.is_active()));
+    r.connect_active_notify(move |r| {
+        // A light tick when flipped, like the system switches (islandToggle).
+        crate::haptic(if r.is_active() { "button-pressed" } else { "button-released" });
+        on(r.is_active());
+    });
     r
 }
 
@@ -383,15 +412,13 @@ pub fn open_url(win: &Window, url: &str) {
 
 // ---------------------------------------------------------------- PaperCtrl pieces
 
-/// The PAPER/CTRL wordmark, with the slash in the accent colour.
+/// CtrlWordmark: the app's name, titleSmall in the muted tone.
 pub fn wordmark() -> gtk::Label {
-    let l = gtk::Label::builder().css_classes(["ctrl-wordmark"]).build();
-    l.set_markup("PAPER<span foreground=\"#A78BFA\">/</span>CTRL");
-    l
+    gtk::Label::builder().label("PaperCtrl").css_classes(["ctrl-wordmark"]).build()
 }
 
-/// The one most important thing on a main screen (CtrlHeroCard): accent fill, a mono label row on
-/// top and a giant number below. Returns the card, the number label and a box for what goes below.
+/// The one most important thing on a main screen (CtrlHeroCard): no box since Pulse, a label row in
+/// the text colour on top and a giant number below. Returns the card, the number label and a box for what goes below.
 pub fn hero(label_text: &str, trailing: Option<&str>) -> (gtk::Box, gtk::Label, gtk::Label, gtk::Box) {
     let card = gtk::Box::new(gtk::Orientation::Vertical, 4);
     card.add_css_class("hero");
@@ -401,6 +428,7 @@ pub fn hero(label_text: &str, trailing: Option<&str>) -> (gtk::Box, gtk::Label, 
     card.set_margin_bottom(14);
     let top = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     let l = gtk::Label::builder().label(label_text.to_uppercase()).xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["hero-label"]).build();
+    card.set_spacing(14);
     top.append(&l);
     let tr = gtk::Label::builder().label(trailing.unwrap_or("").to_uppercase()).ellipsize(gtk::pango::EllipsizeMode::End).xalign(1.0).css_classes(["hero-label"]).build();
     tr.set_visible(trailing.is_some());
