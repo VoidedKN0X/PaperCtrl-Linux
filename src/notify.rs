@@ -39,6 +39,18 @@ thread_local! {
 }
 
 pub fn push_state() -> PushState {
+    if crate::ntfyctrl::in_use() {
+        // NtfyCtrl holds the stream: its state, in the same words.
+        let p = prefs::load();
+        if !(p.push_enabled && !p.push_server.is_empty() && !p.push_topic.is_empty()) {
+            return PushState::Off;
+        }
+        return match crate::ntfyctrl::stream_state(&p.push_server, &p.push_topic).as_deref() {
+            Some("connected") => PushState::Connected,
+            Some("waiting") | Some("failed") => PushState::Unavailable,
+            _ => PushState::Connecting,
+        };
+    }
     PUSH_STATE.with(|p| p.get())
 }
 
@@ -66,7 +78,12 @@ fn hide_names() -> bool {
 /// Whether PaperCtrl keeps running with the window closed.
 pub fn keeps_running() -> bool {
     let p = prefs::load();
-    p.push_enabled || p.inbox_digest || queue::items().iter().any(|i| i.is_active())
+    let uploads = queue::items().iter().any(|i| i.is_active());
+    if crate::ntfyctrl::in_use() {
+        // Handed over to NtfyCtrl, only waiting uploads need PaperCtrl running.
+        return uploads;
+    }
+    p.push_enabled || p.inbox_digest || uploads
 }
 
 /// Runs `f` with the application on the main loop (from any thread).
@@ -78,8 +95,8 @@ fn with_app(f: impl FnOnce(&adw::Application) + Send + 'static) {
     });
 }
 
-fn notification(title: &str, body: Option<&str>, open: &str) -> gio::Notification {
-    let n = gio::Notification::new(title);
+fn notification(title: &str, body: Option<&str>, open: &str) -> crate::ntfyctrl::Note {
+    let mut n = crate::ntfyctrl::Note::new(title);
     if let Some(b) = body.filter(|b| !b.is_empty()) {
         n.set_body(Some(b));
     }
@@ -101,44 +118,44 @@ pub fn progress(item: &queue::Item, sending: bool) {
         } else {
             Some(crate::i18n::f("Paperless is processing {name}", &[("name", &name)]))
         };
-        let n = notification(t("Uploading to Paperless"), body.as_deref(), "queue");
+        let mut n = notification(t("Uploading to Paperless"), body.as_deref(), "queue");
         n.set_priority(gio::NotificationPriority::Low);
         n.set_category(Some("transfer"));
-        app.send_notification(Some(&format!("progress:{id}")), &n);
+        crate::ntfyctrl::send(app, Some(&format!("progress:{id}")), &n);
     });
 }
 
 pub fn progress_done(id: &str) {
     let id = id.to_string();
-    with_app(move |app| app.withdraw_notification(&format!("progress:{id}")));
+    with_app(move |app| crate::ntfyctrl::withdraw(app, &format!("progress:{id}")));
 }
 
 pub fn added(item: &queue::Item, title: Option<String>) {
     let (id, name, doc) = (item.id.clone(), item.file_name.clone(), item.document_id);
     with_app(move |app| {
-        app.withdraw_notification(&format!("progress:{id}"));
+        crate::ntfyctrl::withdraw(app, &format!("progress:{id}"));
         if !prefs::load().notify_added {
             return;
         }
         let body = if hide_names() { None } else { Some(title.unwrap_or(name)) };
         let open = doc.map(|d| format!("document/{d}")).unwrap_or_else(|| "queue".into());
-        let n = notification(t("Document added"), body.as_deref(), &open);
+        let mut n = notification(t("Document added"), body.as_deref(), &open);
         n.set_category(Some("transfer.complete"));
-        app.send_notification(Some(&format!("result:{id}")), &n);
+        crate::ntfyctrl::send(app, Some(&format!("result:{id}")), &n);
     });
 }
 
 pub fn failed(item: &queue::Item, message: &str) {
     let (id, name, message) = (item.id.clone(), item.file_name.clone(), message.to_string());
     with_app(move |app| {
-        app.withdraw_notification(&format!("progress:{id}"));
+        crate::ntfyctrl::withdraw(app, &format!("progress:{id}"));
         if !prefs::load().notify_failed {
             return;
         }
         let body = if hide_names() { None } else { Some(format!("{name}: {message}")) };
-        let n = notification(t("Upload failed"), body.as_deref(), "queue");
+        let mut n = notification(t("Upload failed"), body.as_deref(), "queue");
         n.set_category(Some("transfer.error"));
-        app.send_notification(Some(&format!("result:{id}")), &n);
+        crate::ntfyctrl::send(app, Some(&format!("result:{id}")), &n);
     });
 }
 
@@ -146,8 +163,8 @@ pub fn failed(item: &queue::Item, message: &str) {
 pub fn cancel_item(id: &str) {
     let id = id.to_string();
     with_app(move |app| {
-        app.withdraw_notification(&format!("progress:{id}"));
-        app.withdraw_notification(&format!("result:{id}"));
+        crate::ntfyctrl::withdraw(app, &format!("progress:{id}"));
+        crate::ntfyctrl::withdraw(app, &format!("result:{id}"));
     });
 }
 
@@ -160,18 +177,29 @@ pub fn queue_changed() {
 
 /// The daily "documents in your inbox" reminder, around 9:00 when documents wait.
 fn digest_tick() {
+    digest_then(|| {});
+}
+
+/// `digest_tick`, then `done`.
+fn digest_then(done: impl FnOnce() + 'static) {
     let pr = prefs::load();
     if !pr.inbox_digest || servers::sealed_shut() {
+        done();
         return;
     }
     let now = glib::DateTime::now_local().ok();
     let hour = now.as_ref().map(|d| d.hour()).unwrap_or(0);
     let today = crate::fmt::today();
     if hour < 9 || pr.digest_day == today {
+        done();
         return;
     }
-    let Some(session) = servers::active() else { return };
+    let Some(session) = servers::active() else {
+        done();
+        return;
+    };
     rt::spawn_local(async move {
+        let _done = Finally(Some(Box::new(done)));
         let client = session.client.clone();
         let count = rt::run(async move {
             let md = crate::data::metadata::load(&client, false).await.ok()?;
@@ -187,12 +215,58 @@ fn digest_tick() {
         prefs::update(|p| p.digest_day = today.clone());
         if count > 0 {
             if let Some(app) = APP.with(|a| a.borrow().clone()) {
-                let n = notification(&p("{n} document in your inbox", "{n} documents in your inbox", count, &[]), Some(t("Tap to sort them.")), "inbox");
+                let mut n = notification(&p("{n} document in your inbox", "{n} documents in your inbox", count, &[]), Some(t("Tap to sort them.")), "inbox");
                 n.set_priority(gio::NotificationPriority::Low);
-                app.send_notification(Some("digest"), &n);
+                crate::ntfyctrl::send(&app, Some("digest"), &n);
             }
         }
     });
+}
+
+/// Runs its function when dropped (at every way out).
+struct Finally(Option<Box<dyn FnOnce()>>);
+
+impl Drop for Finally {
+    fn drop(&mut self) {
+        if let Some(f) = self.0.take() {
+            f();
+        }
+    }
+}
+
+/// NtfyCtrl woke PaperCtrl: a push from Paperless on its topic (shown, as from its own stream) or the
+/// inbox reminder's time.
+pub fn on_wake(trigger: crate::ntfyctrl::Trigger, work: crate::ntfyctrl::Work) {
+    match trigger {
+        crate::ntfyctrl::Trigger::Push { message, .. } => {
+            if prefs::load().push_enabled {
+                show_push(&message);
+            }
+            work.finish();
+        }
+        _ => digest_then(move || work.finish()),
+    }
+}
+
+/// What NtfyCtrl does for PaperCtrl: the push topic and the daily inbox reminder (around 9:00).
+fn registration(p: &prefs::Prefs) -> crate::ntfyctrl::Registration {
+    let push = p.push_enabled && !p.push_server.is_empty() && !p.push_topic.is_empty();
+    let uploads = queue::items().iter().any(|i| i.is_active());
+    crate::ntfyctrl::Registration {
+        name: "PaperCtrl",
+        enabled: push || p.inbox_digest || uploads,
+        topics: if push { vec![(p.push_server.clone(), p.push_topic.clone())] } else { vec![] },
+        check_every_min: 0,
+        first_check_after_s: 0,
+        push_min_gap_s: 0,
+        // At 9:00, and 30 seconds after login in case 9:00 went by with the phone off.
+        extra_checks: if p.inbox_digest { vec![crate::ntfyctrl::Extra { kind: "digest".into(), every_min: 0, first_after_s: 30, daily_at_min: Some(9 * 60) }] } else { vec![] },
+        // Waiting uploads are sent by PaperCtrl itself.
+        resident: uploads,
+        background_args: vec!["--background".into()],
+        categories: vec![],
+        settings_action: String::new(),
+    }
 }
 
 // ---------------------------------------------------------------- push from Paperless (ntfy)
@@ -302,7 +376,7 @@ pub fn show_push(text: &str) {
     let Some(j) = json else {
         let body = if hide_names() { None } else { Some(text.chars().take(300).collect::<String>()) };
         let n = notification(t("Paperless"), body.as_deref(), "inbox");
-        app.send_notification(Some(&format!("event:{}", crate::fmt::now_ms() % 10000)), &n);
+        crate::ntfyctrl::send(&app, Some(&format!("event:{}", crate::fmt::now_ms() % 10000)), &n);
         return;
     };
     let s = |k: &str| j.get(k).map(|v| match v {
@@ -333,7 +407,7 @@ pub fn show_push(text: &str) {
     let open = id.map(|d| format!("document/{d}")).unwrap_or_else(|| "inbox".into());
     let n = notification(&heading, body.as_deref(), &open);
     let key = id.map(|d| format!("event:{d}")).unwrap_or_else(|| format!("event:{}", crate::fmt::now_ms() % 10000));
-    app.send_notification(Some(&key), &n);
+    crate::ntfyctrl::send(&app, Some(&key), &n);
 }
 
 /// Posts a test message to the push address, as a Paperless workflow would.
@@ -353,6 +427,13 @@ thread_local! {
 /// Applies the settings: the ntfy subscription, staying alive with the window closed and starting at login.
 pub fn apply() {
     let p = prefs::load();
+    if crate::ntfyctrl::in_use() {
+        PUSH.with(|x| x.replace(None));
+        PUSH_STATE.with(|x| x.set(PushState::Off));
+        apply_background();
+        changed();
+        return;
+    }
     if p.push_enabled && !p.push_server.is_empty() && !p.push_topic.is_empty() {
         start_push(p.push_server.clone(), p.push_topic.clone());
     } else {
@@ -364,6 +445,13 @@ pub fn apply() {
 }
 
 fn apply_background() {
+    if crate::ntfyctrl::in_use() {
+        // NtfyCtrl listens and keeps the time (and starts PaperCtrl at login for waiting uploads).
+        set_autostart(false);
+        crate::ntfyctrl::register(&registration(&prefs::load()));
+        return;
+    }
+    crate::ntfyctrl::unregister();
     let on = keeps_running();
     set_autostart(on);
 }
@@ -386,13 +474,18 @@ fn set_autostart(on: bool) {
 /// Called once at start-up.
 pub fn start(app: &adw::Application) {
     APP.with(|a| a.replace(Some(app.clone())));
-    HELD.with(|h| h.replace(Some(app.hold())));
+    // Woken by NtfyCtrl without a window: it ends by itself once the wake-up is handled.
+    if !crate::ntfyctrl::service_mode() {
+        HELD.with(|h| h.replace(Some(app.hold())));
+    }
     apply();
-    glib::timeout_add_seconds_local_once(30, digest_tick);
-    glib::timeout_add_seconds_local(15 * 60, || {
-        digest_tick();
-        glib::ControlFlow::Continue
-    });
+    if !crate::ntfyctrl::in_use() {
+        glib::timeout_add_seconds_local_once(30, digest_tick);
+        glib::timeout_add_seconds_local(15 * 60, || {
+            digest_tick();
+            glib::ControlFlow::Continue
+        });
+    }
     // Started in the background with nothing to do (the last upload finished): stop again.
     glib::timeout_add_seconds_local(60, || {
         let visible = crate::ui::window::Window::current().is_some_and(|w| w.widget().is_visible());

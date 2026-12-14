@@ -8,6 +8,7 @@ mod fmt;
 mod i18n;
 mod i18n_keys;
 mod notify;
+mod ntfyctrl;
 mod pdf;
 mod rt;
 mod scan;
@@ -76,6 +77,8 @@ fn main() -> gtk::glib::ExitCode {
         });
         app.add_action(&open);
         data::queue::start();
+        // NtfyCtrl wakes PaperCtrl for a push or the inbox reminder (see ntfyctrl.rs).
+        ntfyctrl::install_action(app, notify::on_wake);
         notify::start(app);
     });
     app.connect_command_line(|app, cl| {
@@ -120,6 +123,11 @@ fn main() -> gtk::glib::ExitCode {
 }
 
 fn activate(app: &adw::Application, show: bool) {
+    // Started at login while NtfyCtrl does the background work: start-up already handed over
+    // (registration up to date, own autostart entry gone). Only waiting uploads need PaperCtrl.
+    if !show && ui::window::Window::current().is_none() && ntfyctrl::in_use() && !notify::keeps_running() {
+        return;
+    }
     if let Some(w) = ui::window::Window::current() {
         if show {
             w.present();
