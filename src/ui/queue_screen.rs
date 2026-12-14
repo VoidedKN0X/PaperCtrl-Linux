@@ -38,8 +38,8 @@ fn status_text(i: &Item) -> String {
 
 pub fn open(win: &Window) {
     let body = gtk::Box::new(gtk::Orientation::Vertical, 10);
-    body.set_margin_start(16);
-    body.set_margin_end(16);
+    body.set_margin_start(20);
+    body.set_margin_end(20);
     body.set_margin_top(4);
     body.set_margin_bottom(24);
     let stack = gtk::Stack::builder().vexpand(true).build();

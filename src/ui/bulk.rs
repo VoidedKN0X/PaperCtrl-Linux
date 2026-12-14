@@ -196,8 +196,8 @@ pub fn bar(win: &Window, selected: Vec<i64>, md: Rc<Metadata>, inbox_tags: Vec<i
 /// One public link for the selected documents (Paperless-ngx 3).
 pub fn bundle_sheet(win: &Window, selected: Vec<i64>) {
     let body = gtk::Box::new(gtk::Orientation::Vertical, 10);
-    body.set_margin_start(16);
-    body.set_margin_end(16);
+    body.set_margin_start(20);
+    body.set_margin_end(20);
     body.set_margin_bottom(16);
     body.append(&widgets::text(&p("One public link to a zip file with the selected document. Anyone with the link can download it.", "One public link to a zip file with the {n} selected documents. Anyone with the link can download it.", selected.len() as i64, &[]), &["dim-label"]));
     let days = Rc::new(std::cell::Cell::new(7i64));

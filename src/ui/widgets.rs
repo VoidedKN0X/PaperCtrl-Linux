@@ -422,8 +422,8 @@ pub fn wordmark() -> gtk::Label {
 pub fn hero(label_text: &str, trailing: Option<&str>) -> (gtk::Box, gtk::Label, gtk::Label, gtk::Box) {
     let card = gtk::Box::new(gtk::Orientation::Vertical, 4);
     card.add_css_class("hero");
-    card.set_margin_start(16);
-    card.set_margin_end(16);
+    card.set_margin_start(20);
+    card.set_margin_end(20);
     card.set_margin_top(4);
     card.set_margin_bottom(14);
     let top = gtk::Box::new(gtk::Orientation::Horizontal, 8);

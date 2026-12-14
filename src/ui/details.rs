@@ -78,7 +78,7 @@ pub type PickDocument = Rc<dyn Fn(Box<dyn Fn(i64)>)>;
 pub fn editor(win: &Window, start: DocEdit, md: Rc<Metadata>, fields: Vec<CustomField>, can_edit: bool, link_titles: HashMap<i64, String>, pick_document: Option<PickDocument>, on_change: Rc<dyn Fn()>) -> Editor {
     let edit = Rc::new(RefCell::new(start));
     let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    let title = gtk::Entry::builder().text(&edit.borrow().title).placeholder_text(t("Title")).sensitive(can_edit).margin_start(16).margin_end(16).margin_top(8).margin_bottom(4).build();
+    let title = gtk::Entry::builder().text(&edit.borrow().title).placeholder_text(t("Title")).sensitive(can_edit).margin_start(20).margin_end(20).margin_top(8).margin_bottom(4).build();
     {
         let (edit, oc) = (edit.clone(), on_change.clone());
         title.connect_changed(move |e| {
@@ -157,7 +157,7 @@ pub fn editor(win: &Window, start: DocEdit, md: Rc<Metadata>, fields: Vec<Custom
                 if !e.tags.is_empty() {
                     let fl = widgets::flow();
                     fl.set_margin_start(52);
-                    fl.set_margin_end(16);
+                    fl.set_margin_end(20);
                     fl.set_margin_bottom(10);
                     for t in e.tags.iter().filter_map(|i| md.tag(*i)) {
                         fl.insert(&widgets::tag_chip(&t.name, t.color.as_deref(), false), -1);

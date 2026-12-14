@@ -383,8 +383,8 @@ fn ntfy(win: &Window) {
             body.append(&g.root);
             let g = Group::new(Some(t("Set up Paperless")));
             let steps = widgets::text(t("1. In Paperless, open Workflows and add one.\n2. Trigger: Document Added (and, if you like, Document Updated).\n3. Action: Webhook. URL: PaperCtrl's push address above. Turn on “Send as JSON” and leave “Use parameters” off.\n4. Body: paste the text below.\n5. Save. The next document Paperless adds shows up as a notification."), &[]);
-            steps.set_margin_start(16);
-            steps.set_margin_end(16);
+            steps.set_margin_start(20);
+            steps.set_margin_end(20);
             steps.set_margin_top(10);
             steps.set_margin_bottom(10);
             g.add(&gtk::ListBoxRow::builder().child(&steps).activatable(false).build());
@@ -392,11 +392,11 @@ fn ntfy(win: &Window) {
             let w = win.clone();
             r.add_suffix(&widgets::icon_button("edit-copy-symbolic", t("Copy"), move |_| widgets::copy(&w, crate::notify::WEBHOOK_BODY)));
             g.add(&r);
-            let code = gtk::Label::builder().label(crate::notify::WEBHOOK_BODY).wrap(true).wrap_mode(gtk::pango::WrapMode::Char).selectable(true).xalign(0.0).css_classes(["mono", "caption"]).margin_start(16).margin_end(16).margin_top(4).margin_bottom(4).build();
+            let code = gtk::Label::builder().label(crate::notify::WEBHOOK_BODY).wrap(true).wrap_mode(gtk::pango::WrapMode::Char).selectable(true).xalign(0.0).css_classes(["mono", "caption"]).margin_start(20).margin_end(20).margin_top(4).margin_bottom(4).build();
             g.add(&gtk::ListBoxRow::builder().child(&code).activatable(false).build());
             let note = widgets::text(t("If your ntfy server is on your home network, Paperless may block webhooks to local addresses: set PAPERLESS_WEBHOOKS_ALLOW_INTERNAL_REQUESTS=true on the server, or use ntfy's public HTTPS address."), &["caption", "dim-label"]);
-            note.set_margin_start(16);
-            note.set_margin_end(16);
+            note.set_margin_start(20);
+            note.set_margin_end(20);
             note.set_margin_top(10);
             note.set_margin_bottom(10);
             g.add(&gtk::ListBoxRow::builder().child(&note).activatable(false).build());

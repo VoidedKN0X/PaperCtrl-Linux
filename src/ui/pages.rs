@@ -113,11 +113,11 @@ fn build(win: &Window, model: &Rc<Model>, outer: &gtk::Stack, reset: &gtk::Butto
     outer.add_named(&root, Some("pages"));
     outer.set_visible_child_name("pages");
     let hint = widgets::text(if support.edit_pdf { t("Tap pages to select them. Long-press and drag a page to move it.") } else { t("Tap pages to select them. This Paperless version can delete pages and split documents; update to 2.18 or later to move and rotate single pages.") }, &["caption", "dim-label"]);
-    hint.set_margin_start(16);
-    hint.set_margin_end(16);
+    hint.set_margin_start(20);
+    hint.set_margin_end(20);
     hint.set_margin_top(6);
     root.append(&hint);
-    let grid = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).homogeneous(true).min_children_per_line(2).max_children_per_line(8).column_spacing(12).row_spacing(14).margin_start(16).margin_end(16).margin_top(12).margin_bottom(12).valign(gtk::Align::Start).build();
+    let grid = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).homogeneous(true).min_children_per_line(2).max_children_per_line(8).column_spacing(12).row_spacing(14).margin_start(20).margin_end(20).margin_top(12).margin_bottom(12).valign(gtk::Align::Start).build();
     let sc = gtk::ScrolledWindow::builder().child(&grid).vexpand(true).hscrollbar_policy(gtk::PolicyType::Never).build();
     root.append(&sc);
     let tools = gtk::Box::new(gtk::Orientation::Horizontal, 4);
@@ -126,8 +126,8 @@ fn build(win: &Window, model: &Rc<Model>, outer: &gtk::Stack, reset: &gtk::Butto
     tools.set_margin_top(4);
     root.append(&gtk::ScrolledWindow::builder().vscrollbar_policy(gtk::PolicyType::Never).child(&tools).build());
     let bottom = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-    bottom.set_margin_start(16);
-    bottom.set_margin_end(16);
+    bottom.set_margin_start(20);
+    bottom.set_margin_end(20);
     bottom.set_margin_top(12);
     bottom.set_margin_bottom(12);
     let count = gtk::Label::builder().xalign(0.0).hexpand(true).css_classes(["mono", "dim-label"]).build();

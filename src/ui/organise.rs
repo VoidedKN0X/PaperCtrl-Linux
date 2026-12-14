@@ -108,8 +108,8 @@ fn stats_view(s: &Statistics) -> gtk::Box {
     let card = gtk::Box::new(gtk::Orientation::Vertical, 0);
     card.add_css_class("ctrl-card");
     card.add_css_class("stats-card");
-    card.set_margin_start(16);
-    card.set_margin_end(16);
+    card.set_margin_start(20);
+    card.set_margin_end(20);
     card.set_margin_top(4);
     card.set_margin_bottom(8);
     let cells = gtk::Box::new(gtk::Orientation::Horizontal, 0);
@@ -231,7 +231,7 @@ struct Item {
 
 fn object_list(win: &Window, kind: Kind) {
     let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    let search = gtk::SearchEntry::builder().placeholder_text(t("Search")).margin_start(16).margin_end(16).margin_top(6).margin_bottom(6).build();
+    let search = gtk::SearchEntry::builder().placeholder_text(t("Search")).margin_start(20).margin_end(20).margin_top(6).margin_bottom(6).build();
     root.append(&search);
     let stack = gtk::Stack::builder().vexpand(true).build();
     stack.add_named(&widgets::loading(), Some("loading"));
@@ -675,8 +675,8 @@ fn trash(win: &Window) {
 /// Imports Paperless couldn't finish, with its own explanation. Dismissing takes them off the server's list.
 fn failed_imports(win: &Window) {
     let col = gtk::Box::new(gtk::Orientation::Vertical, 10);
-    col.set_margin_start(16);
-    col.set_margin_end(16);
+    col.set_margin_start(20);
+    col.set_margin_end(20);
     col.set_margin_top(6);
     col.set_margin_bottom(32);
     let stack = gtk::Stack::builder().vexpand(true).build();
@@ -772,8 +772,8 @@ fn failed_imports(win: &Window) {
 /// Share-link bundles (Paperless-ngx 3); the list checks again by itself while one is being built.
 fn bundles(win: &Window) {
     let col = gtk::Box::new(gtk::Orientation::Vertical, 10);
-    col.set_margin_start(16);
-    col.set_margin_end(16);
+    col.set_margin_start(20);
+    col.set_margin_end(20);
     col.set_margin_top(6);
     col.set_margin_bottom(32);
     let stack = gtk::Stack::builder().vexpand(true).build();
@@ -926,8 +926,8 @@ fn bundles(win: &Window) {
 /// Documents kept on this phone for reading without a connection (encrypted at rest).
 pub fn open_offline(win: &Window) {
     let col = gtk::Box::new(gtk::Orientation::Vertical, 10);
-    col.set_margin_start(16);
-    col.set_margin_end(16);
+    col.set_margin_start(20);
+    col.set_margin_end(20);
     col.set_margin_top(6);
     col.set_margin_bottom(32);
     let stack = gtk::Stack::builder().vexpand(true).build();

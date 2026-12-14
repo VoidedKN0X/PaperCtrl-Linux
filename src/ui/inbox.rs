@@ -263,8 +263,8 @@ pub fn quick_edit(win: &Window, doc: Document, md: Rc<Metadata>, on_saved: impl 
     let edit = ed.edit.clone();
     let refresh = ed.refresh.clone();
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-    buttons.set_margin_start(16);
-    buttons.set_margin_end(16);
+    buttons.set_margin_start(20);
+    buttons.set_margin_end(20);
     buttons.set_margin_top(12);
     buttons.set_margin_bottom(16);
     buttons.set_homogeneous(true);
@@ -337,8 +337,8 @@ pub fn quick_edit(win: &Window, doc: Document, md: Rc<Metadata>, on_saved: impl 
 
 fn suggestion_chips(s: &Suggestions, md: &Metadata, e: &details::DocEdit, pick: impl Fn(Box<dyn Fn(&mut details::DocEdit)>) + Clone + 'static) -> Option<gtk::FlowBox> {
     let fl = widgets::flow();
-    fl.set_margin_start(16);
-    fl.set_margin_end(16);
+    fl.set_margin_start(20);
+    fl.set_margin_end(20);
     let mut any = false;
     let mut chip = |label: String, f: Box<dyn Fn(&mut details::DocEdit)>| {
         any = true;

@@ -628,11 +628,11 @@ pub fn open_at(win: &Window, id: i64, at: Option<String>) {
     switcher.set_margin_bottom(4);
     body.append(&gtk::ScrolledWindow::builder().vscrollbar_policy(gtk::PolicyType::Never).child(&switcher).build());
     let offline_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    offline_row.set_margin_start(16);
+    offline_row.set_margin_start(20);
     offline_row.set_margin_end(8);
     body.append(&offline_row);
     let working = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-    working.set_margin_start(16);
+    working.set_margin_start(20);
     working.set_margin_top(6);
     working.set_margin_bottom(6);
     working.append(&adw::Spinner::new());
@@ -746,15 +746,15 @@ pub fn open_at(win: &Window, id: i64, at: Option<String>) {
                     let m = model.clone();
                     move |i| m.show_original(i == 1)
                 });
-                seg.set_margin_start(16);
-                seg.set_margin_end(16);
+                seg.set_margin_start(20);
+                seg.set_margin_end(20);
                 seg.set_margin_top(8);
                 seg.set_margin_bottom(8);
                 preview.append(&seg);
             }
             if let Some(v) = model.version.get().and_then(|v| d.versions.iter().find(|x| x.id == v).cloned()) {
                 let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-                row.set_margin_start(16);
+                row.set_margin_start(20);
                 row.set_margin_end(8);
                 row.append(&gtk::Label::builder().label(f("Showing: {name}", &[("name", &version_name(&d.versions, &v))])).xalign(0.0).hexpand(true).wrap(true).css_classes(["accent-text", "caption"]).build());
                 let m = model.clone();
@@ -1116,7 +1116,7 @@ fn menu(win: &Window, model: &Rc<Model>) -> gtk::Popover {
 
 fn content_tab(content: &str) -> gtk::Widget {
     let b = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    let find = gtk::SearchEntry::builder().placeholder_text(t("Find in text")).margin_start(16).margin_end(16).margin_top(8).build();
+    let find = gtk::SearchEntry::builder().placeholder_text(t("Find in text")).margin_start(20).margin_end(20).margin_top(8).build();
     b.append(&find);
     let matches = gtk::Label::builder().xalign(0.0).css_classes(["caption", "dim-label"]).margin_start(22).margin_top(4).visible(false).build();
     b.append(&matches);
@@ -1169,14 +1169,14 @@ fn notes_tab(win: &Window, model: &Rc<Model>) -> gtk::Widget {
     stack.add_named(&widgets::loading(), Some("loading"));
     b.append(&stack);
     let list = gtk::Box::new(gtk::Orientation::Vertical, 10);
-    list.set_margin_start(16);
-    list.set_margin_end(16);
+    list.set_margin_start(20);
+    list.set_margin_end(20);
     list.set_margin_top(12);
     stack.add_named(&gtk::ScrolledWindow::builder().child(&list).vexpand(true).hscrollbar_policy(gtk::PolicyType::Never).build(), Some("list"));
     stack.add_named(&widgets::empty("paper-note-symbolic", t("No notes"), Some(t("Add a note below; everyone who can see the document can read it."))), Some("empty"));
     let input = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    input.set_margin_start(16);
-    input.set_margin_end(16);
+    input.set_margin_start(20);
+    input.set_margin_end(20);
     input.set_margin_top(8);
     input.set_margin_bottom(12);
     let (sc, tv) = widgets::text_view("", 44);
@@ -1339,8 +1339,8 @@ fn history_tab(model: &Rc<Model>) -> gtk::Widget {
             return;
         }
         let col = gtk::Box::new(gtk::Orientation::Vertical, 10);
-        col.set_margin_start(16);
-        col.set_margin_end(16);
+        col.set_margin_start(20);
+        col.set_margin_end(20);
         col.set_margin_top(12);
         col.set_margin_bottom(24);
         for h in list {

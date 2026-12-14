@@ -232,7 +232,7 @@ fn pdf_viewer(win: &Window, file: &LocalFile) -> gtk::Widget {
         }
         sc.add_controller(dbl);
         if pdf.pages > 1 {
-            let grid_btn = gtk::Button::builder().icon_name("view-grid-symbolic").tooltip_text(t("All pages")).css_classes(["circular", "osd", "fab"]).halign(gtk::Align::End).valign(gtk::Align::End).margin_end(16).margin_bottom(16).build();
+            let grid_btn = gtk::Button::builder().icon_name("view-grid-symbolic").tooltip_text(t("All pages")).css_classes(["circular", "osd", "fab"]).halign(gtk::Align::End).valign(gtk::Align::End).margin_end(20).margin_bottom(16).build();
             let (w, pdf2, sc2, slots2) = (win2.clone(), pdf.clone(), sc.clone(), slots.clone());
             grid_btn.connect_clicked(move |_| {
                 let (sc3, slots3) = (sc2.clone(), slots2.clone());
@@ -252,7 +252,7 @@ fn pdf_viewer(win: &Window, file: &LocalFile) -> gtk::Widget {
 /// Every page small, to jump to one.
 fn page_grid(win: &Window, pdf: &Pdf, on: impl Fn(usize) + 'static) {
     let d = adw::Dialog::builder().title(t("All pages")).content_width(460).content_height(640).build();
-    let fl = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).homogeneous(true).min_children_per_line(3).max_children_per_line(5).column_spacing(10).row_spacing(10).margin_start(16).margin_end(16).margin_bottom(16).build();
+    let fl = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).homogeneous(true).min_children_per_line(3).max_children_per_line(5).column_spacing(10).row_spacing(10).margin_start(20).margin_end(20).margin_bottom(16).build();
     let on = Rc::new(on);
     for i in 0..pdf.pages {
         let col = gtk::Box::new(gtk::Orientation::Vertical, 4);

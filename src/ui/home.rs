@@ -81,7 +81,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     ];
     let mut headers = vec![];
     for (name, title, icon) in tabs {
-        let h = adw::HeaderBar::new();
+        let h = adw::HeaderBar::builder().css_classes(["tab-top"]).build();
         h.set_show_title(false);
         h.pack_start(&crate::ui::widgets::wordmark());
         h.pack_end(&profile_button(win));

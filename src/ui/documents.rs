@@ -70,7 +70,7 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
     let views: Rc<RefCell<Vec<SavedView>>> = Rc::new(RefCell::new(vec![]));
 
     let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    let search = gtk::SearchEntry::builder().hexpand(true).margin_start(16).margin_end(16).margin_top(2).build();
+    let search = gtk::SearchEntry::builder().hexpand(true).margin_start(20).margin_end(20).margin_top(2).build();
     root.append(&search);
     MODEL.with(|m| m.replace(Some((model.clone(), search.clone()))));
     let suggest_box = gtk::Box::new(gtk::Orientation::Horizontal, 6);
@@ -89,7 +89,7 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
     toolbar.set_margin_bottom(6);
     root.append(&gtk::ScrolledWindow::builder().vscrollbar_policy(gtk::PolicyType::Never).child(&toolbar).build());
     let more_like = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    more_like.set_margin_start(16);
+    more_like.set_margin_start(20);
     more_like.set_margin_end(8);
     root.append(&more_like);
     let bars = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -486,8 +486,8 @@ pub fn filter_sheet(win: &Window, initial: Query, md: Rc<Metadata>, on_apply: im
             let modes = gtk::Box::new(gtk::Orientation::Horizontal, 0);
             modes.add_css_class("linked");
             modes.add_css_class("segmented");
-            modes.set_margin_start(16);
-            modes.set_margin_end(16);
+            modes.set_margin_start(20);
+            modes.set_margin_end(20);
             let mut first: Option<gtk::ToggleButton> = None;
             for m in TextMode::ALL {
                 // The label may shorten, so the four choices always fit across a phone screen.
@@ -624,8 +624,8 @@ pub fn filter_sheet(win: &Window, initial: Query, md: Rc<Metadata>, on_apply: im
     let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&body).build();
     body.set_margin_bottom(18);
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-    buttons.set_margin_start(16);
-    buttons.set_margin_end(16);
+    buttons.set_margin_start(20);
+    buttons.set_margin_end(20);
     buttons.set_margin_top(8);
     buttons.set_margin_bottom(12);
     let d2 = d.clone();

@@ -53,8 +53,8 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
             let pages = session::pages();
             let (q_bad, s_bad) = (queue::unreadable(), session::unreadable());
             let col = gtk::Box::new(gtk::Orientation::Vertical, 12);
-            col.set_margin_start(16);
-            col.set_margin_end(16);
+            col.set_margin_start(20);
+            col.set_margin_end(20);
             col.set_margin_top(8);
             if q_bad || s_bad {
                 unreadable_notice(&win, &col, q_bad, s_bad);

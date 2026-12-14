@@ -56,7 +56,7 @@ pub fn open(win: &Window) {
     root.append(&stack);
     let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
     col.append(&widgets::text(t("Tap a page to crop, rotate or change its filter. Long-press and drag to reorder."), &["caption", "dim-label"]).tap_margins());
-    let grid = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).homogeneous(true).min_children_per_line(2).max_children_per_line(6).column_spacing(12).row_spacing(12).margin_start(16).margin_end(16).margin_top(12).margin_bottom(16).valign(gtk::Align::Start).build();
+    let grid = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).homogeneous(true).min_children_per_line(2).max_children_per_line(6).column_spacing(12).row_spacing(12).margin_start(20).margin_end(20).margin_top(12).margin_bottom(16).valign(gtk::Align::Start).build();
     col.append(&grid);
     stack.add_named(&gtk::ScrolledWindow::builder().child(&col).hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).build(), Some("pages"));
     {
@@ -320,7 +320,7 @@ pub fn page_edit(win: &Window, id: &str) {
     let show_result = Rc::new(Cell::new(false));
     let toggle = widgets::icon_button("view-reveal-symbolic", t("Show result"), |_| {});
     header.pack_end(&toggle);
-    let stage = gtk::Stack::builder().vexpand(true).margin_start(16).margin_end(16).margin_top(16).margin_bottom(16).build();
+    let stage = gtk::Stack::builder().vexpand(true).margin_start(20).margin_end(20).margin_top(16).margin_bottom(16).build();
     root.append(&stage);
     stage.add_named(&widgets::loading(), Some("loading"));
     let photo_pic = gtk::Picture::builder().content_fit(gtk::ContentFit::Contain).can_shrink(true).build();

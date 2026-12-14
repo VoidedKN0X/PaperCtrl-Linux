@@ -96,8 +96,8 @@ pub fn open(win: &Window) {
             body.append(&g.root);
             let w = win.clone();
             let support = widgets::cta(t("Support PaperCtrl"), Some("emote-love-symbolic"), move |_| widgets::open_url(&w, SPONSOR_URL));
-            support.set_margin_start(16);
-            support.set_margin_end(16);
+            support.set_margin_start(20);
+            support.set_margin_end(20);
             support.set_margin_top(16);
             body.append(&support);
             let sub = widgets::text(t("PaperCtrl is free and open source. Sponsor development on GitHub"), &["dim-label", "caption"]);
