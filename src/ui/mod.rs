@@ -96,3 +96,5 @@ fn rt_doc(_win: &Window, s: crate::data::servers::Session, id: i64, f: impl FnOn
         }
     });
 }
+pub mod blurbar;
+pub mod frametest;

@@ -67,7 +67,7 @@ with the Paperless-ngx project.
 - **Ctrl Tonal look**, as in PaperCtrl 0.20 for Android: every screen built from deep tones of one colour
   family (soft light ones in light mode), cards and settings lists as solid rounded blocks one tone above
   the background with row icons in small tiles, open hero numbers, Android-style top bars with a square
-  back button, and the floating pill tab bar (see-through in the bar tone; the selected tab on a soft
+  back button, and the floating pill tab bar (see-through in the bar tone over a blur of what scrolls under it; the selected tab on a soft
   accent pill with its name). Follow the system, light, dark or pure black. **Colour from wallpaper**
   (on by default) takes the tones from the phone's accent colour, otherwise from PaperCtrl's violet;
   **Reduce transparency** makes the tab bar solid. Switches and tabs tick through feedbackd. The phone's
@@ -116,7 +116,9 @@ data/icons/com.vknxworks.PaperCtrl.png night`.
 
 For checking screens on a device: `PAPERCTRL_TEST=1` runs a test instance with its own app id
 (`com.vknxworks.PaperCtrl.Test`) and keyring items, `PAPERCTRL_TAB=inbox|documents|scan|organise` opens a
-tab and `PAPERCTRL_PAGE=you|settings|…` a screen; use a temporary `XDG_CONFIG_HOME`/`XDG_DATA_HOME`.
+tab and `PAPERCTRL_PAGE=you|settings|…` a screen; use a temporary `XDG_CONFIG_HOME`/`XDG_DATA_HOME`. There, `PAPERCTRL_TEST_FRAMES=12`
+scrolls the visible tab for 4 s after 12 s and prints the frame times (`CTRL_BLUR=0` turns the tab
+bar's blur off, `CTRL_BLUR_RADIUS=20` sets its radius).
 
 ## Licence
 
