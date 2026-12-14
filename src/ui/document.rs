@@ -944,12 +944,13 @@ pub fn segmented(labels: &[&str], active: usize, on: impl Fn(usize) + 'static) -
     let b = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     b.add_css_class("linked");
     b.add_css_class("segmented");
-    b.set_homogeneous(true);
     let on = Rc::new(on);
     let mut first: Option<gtk::ToggleButton> = None;
     let mut out = vec![];
     for (i, l) in labels.iter().enumerate() {
-        let tb = gtk::ToggleButton::builder().label(*l).active(i == active).build();
+        // The choices share the width and shorten when they must ("Durchsuchbares PDF").
+        let lbl = gtk::Label::builder().label(*l).ellipsize(gtk::pango::EllipsizeMode::End).build();
+        let tb = gtk::ToggleButton::builder().child(&lbl).tooltip_text(*l).hexpand(true).active(i == active).build();
         if let Some(f0) = &first {
             tb.set_group(Some(f0));
         } else {
