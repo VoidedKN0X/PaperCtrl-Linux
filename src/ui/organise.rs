@@ -603,7 +603,8 @@ fn trash(win: &Window) {
                             s.push(id);
                         }
                     }
-                    if let Some(f) = again.borrow().clone() {
+                    let f_now = again.borrow().clone();
+                    if let Some(f) = f_now {
                         f();
                     }
                 };
@@ -695,7 +696,8 @@ fn failed_imports(win: &Window) {
             let (items, draw, ids2) = (items.clone(), draw.clone(), ids.clone());
             widgets::spawn(&win, async move { s.client.acknowledge_tasks(&ids).await }, move |_| {
                 items.borrow_mut().retain(|i| !ids2.contains(&i.id));
-                if let Some(f) = draw.borrow().clone() {
+                let f_now = draw.borrow().clone();
+                if let Some(f) = f_now {
                     f();
                 }
             });
@@ -834,7 +836,8 @@ fn bundles(win: &Window) {
                         let Some(s) = servers::active() else { return };
                         let again = again.clone();
                         widgets::spawn(&w, async move { s.client.rebuild_share_bundle(id).await }, move |_| {
-                            if let Some(f) = again.borrow().clone() {
+                            let f_now = again.borrow().clone();
+                            if let Some(f) = f_now {
                                 f();
                             }
                         });
@@ -848,7 +851,8 @@ fn bundles(win: &Window) {
                             let Some(s) = servers::active() else { return };
                             let again = again.clone();
                             widgets::spawn(&w2, async move { s.client.delete_share_bundle(id).await }, move |_| {
-                                if let Some(f) = again.borrow().clone() {
+                                let f_now = again.borrow().clone();
+                                if let Some(f) = f_now {
                                     f();
                                 }
                             });
@@ -963,7 +967,8 @@ pub fn open_offline(win: &Window) {
                     let (sid, again) = (sid.clone(), again.clone());
                     widgets::confirm(&w, t("Remove from this phone?"), Some(t("The copy on this phone is deleted. The document on your server isn't touched.")), t("Remove"), false, move || {
                         files::offline_remove(&sid, id);
-                        if let Some(f) = again.borrow().clone() {
+                        let f_now = again.borrow().clone();
+                        if let Some(f) = f_now {
                             f();
                         }
                     });

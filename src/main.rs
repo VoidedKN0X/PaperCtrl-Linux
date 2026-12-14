@@ -2,6 +2,30 @@
 //! PaperCtrl for Linux phones: scan paper into Paperless-ngx and browse your documents, on
 //! GTK4/libadwaita.
 
+/// A test or debug hook from the environment (`<APP>_TAB`, …): only in builds with the
+/// `testhooks` feature; release builds don't read (or contain) them.
+#[macro_export]
+macro_rules! hook {
+    ($name:literal) => {{
+        #[cfg(feature = "testhooks")]
+        let v = std::env::var($name);
+        #[cfg(not(feature = "testhooks"))]
+        let v: ::std::result::Result<String, ::std::env::VarError> = Err(std::env::VarError::NotPresent);
+        v
+    }};
+}
+
+/// Forgets a test hook once it has been used (testhooks builds only).
+#[macro_export]
+macro_rules! unhook {
+    ($name:literal) => {{
+        #[cfg(feature = "testhooks")]
+        unsafe {
+            std::env::remove_var($name)
+        };
+    }};
+}
+
 mod api;
 mod data;
 mod fmt;
@@ -29,7 +53,7 @@ pub const APP_ID: &str = "com.vknxworks.PaperCtrl";
 /// items, so it never talks to your own running PaperCtrl or its keys.
 pub fn app_id() -> &'static str {
     static ID: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
-    ID.get_or_init(|| if std::env::var_os("PAPERCTRL_TEST").is_some_and(|v| v == "1") { "com.vknxworks.PaperCtrl.Test" } else { APP_ID })
+    ID.get_or_init(|| if crate::hook!("PAPERCTRL_TEST").ok().is_some_and(|v| v == "1") { "com.vknxworks.PaperCtrl.Test" } else { APP_ID })
 }
 
 /// A short tick through feedbackd, as Android's haptic feedback ("button-pressed", "button-released").
@@ -47,7 +71,7 @@ pub fn haptic(event: &'static str) {
 
 fn main() -> gtk::glib::ExitCode {
     tracing_subscriber::fmt()
-        .with_env_filter(tracing_subscriber::EnvFilter::try_from_env("PAPERCTRL_LOG").unwrap_or_else(|_| "warn,paperctrl=info".into()))
+        .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "warn".into()))
         .init();
     let _ = rt::rt();
     gio::resources_register_include!("paperctrl.gresource").expect("bundled resources");

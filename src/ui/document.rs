@@ -833,7 +833,8 @@ pub fn open_at(win: &Window, id: i64, at: Option<String>) {
                 outer.remove(&c);
             }
             let Some(d) = model.doc.borrow().clone() else {
-                if let Some(e) = model.error.borrow().clone() {
+                let e_now = model.error.borrow().clone();
+                if let Some(e) = e_now {
                     let m = model.clone();
                     outer.add_named(&widgets::empty_with_button("x-office-document-symbolic", t("Couldn't load this"), Some(&e), t("Retry"), move || m.load()), Some("error"));
                     outer.set_visible_child_name("error");
@@ -847,7 +848,8 @@ pub fn open_at(win: &Window, id: i64, at: Option<String>) {
             menu_btn.set_popover(Some(&menu(&win, &model)));
             notes_btn.set_label(&if d.note_count() > 0 { format!("{} ({})", t("Notes"), d.note_count()) } else { t("Notes").to_string() });
             widgets::clear_box(&offline_row);
-            if let Some(k) = model.offline.borrow().as_ref() {
+            let k_now = model.offline.borrow().clone();
+            if let Some(k) = k_now.as_ref() {
                 offline_row.append(&gtk::Label::builder().label(f("Your server can't be reached. This is the copy kept on this phone on {date}.", &[("date", &crate::fmt::date_ts(k.saved_at / 1000))])).xalign(0.0).wrap(true).hexpand(true).css_classes(["caption", "dim-label"]).build());
                 let m = model.clone();
                 let b = gtk::Button::builder().label(t("Retry")).css_classes(["flat"]).build();
@@ -1212,7 +1214,8 @@ fn notes_tab(win: &Window, model: &Rc<Model>) -> gtk::Widget {
                                 let Some(s) = servers::active() else { return };
                                 let (again, id) = (again.clone(), m.id);
                                 widgets::spawn(&w2, async move { s.client.delete_note(id, nid).await }, move |notes| {
-                                    if let Some(f) = again.borrow().clone() {
+                                    let f_now = again.borrow().clone();
+                                    if let Some(f) = f_now {
                                         f(notes);
                                     }
                                 });

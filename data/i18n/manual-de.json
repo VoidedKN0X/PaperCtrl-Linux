@@ -17,5 +17,7 @@
  "{kind} · {address}": "{kind} · {address}",
  "{n}": "{n}",
  "{n} h ago": "vor {n} Std.",
- "{n} min ago": "vor {n} Min."
+ "{n} min ago": "vor {n} Min.",
+ "Run in the background": "Im Hintergrund ausführen",
+ "Keeps PaperCtrl running after you close it, and starts it when you log in. Off: no reminders or push while it's closed, and waiting uploads go out when you open it again.": "Lässt PaperCtrl nach dem Schließen weiterlaufen und startet es bei der Anmeldung. Aus: keine Erinnerungen oder Push, solange es geschlossen ist, und wartende Uploads gehen erst beim nächsten Öffnen raus."
 }

@@ -43,7 +43,7 @@ fn source() -> Option<(gst::Element, i32)> {
         if let Some(d) = pick.or(devices.iter().next()) {
             // How the sensor sits in the phone: frames are turned upright by this much.
             let rot = d.properties().and_then(|p| p.get::<i32>("api.libcamera.rotation").ok().or_else(|| p.get::<String>("api.libcamera.rotation").ok().and_then(|s| s.parse().ok()))).unwrap_or(0);
-            let rot = std::env::var("PAPERCTRL_CAM_ROTATE").ok().and_then(|v| v.parse().ok()).unwrap_or(rot);
+            let rot = crate::hook!("PAPERCTRL_CAM_ROTATE").ok().and_then(|v| v.parse().ok()).unwrap_or(rot);
             if let Ok(e) = d.create_element(None) {
                 return Some((e, rot));
             }
@@ -59,7 +59,7 @@ pub fn start(width: i32, height: i32, detect: bool, barcodes: bool, on_frame: im
     let on_frame = Arc::new(on_frame);
     let on_barcode = Arc::new(on_barcode);
     // For checking the scanner on a device without pointing it at paper: a still image as the camera.
-    if let Ok(f) = std::env::var("PAPERCTRL_CAM_FILE") {
+    if let Ok(f) = crate::hook!("PAPERCTRL_CAM_FILE") {
         gst::init().ok()?;
         let img = Arc::new(crate::pdf::decode(std::path::Path::new(&f), Some(width.max(height) as usize)).ok()?);
         let latest: Arc<Mutex<Option<Arc<Rgba>>>> = Arc::new(Mutex::new(Some(img.clone())));
@@ -134,7 +134,7 @@ pub fn start(width: i32, height: i32, detect: bool, barcodes: bool, on_frame: im
                         tracing::info!("camera: format {fmt}, buffer {} bytes, stride {stride}", data.len());
                         let mean = img.px.iter().step_by(97).map(|v| *v as u64).sum::<u64>() / (img.px.len() / 97).max(1) as u64;
                         tracing::info!("camera: first frame {}x{}, mean level {mean}", img.width, img.height);
-                        if let Some(p) = std::env::var("PAPERCTRL_DUMP_FRAME").ok().filter(|_| n == 5) {
+                        if let Some(p) = crate::hook!("PAPERCTRL_DUMP_FRAME").ok().filter(|_| n == 5) {
                             if let Ok(j) = crate::pdf::jpeg(&img, 80) {
                                 let _ = std::fs::write(p, j);
                             }

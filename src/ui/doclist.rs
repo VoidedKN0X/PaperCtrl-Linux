@@ -65,7 +65,7 @@ pub struct State {
 pub struct ListModel {
     pub state: RefCell<State>,
     cache_name: String,
-    on_change: RefCell<Vec<Box<dyn Fn()>>>,
+    on_change: RefCell<Vec<Rc<dyn Fn()>>>,
 }
 
 impl ListModel {
@@ -74,11 +74,13 @@ impl ListModel {
     }
 
     pub fn connect(&self, f: impl Fn() + 'static) {
-        self.on_change.borrow_mut().push(Box::new(f));
+        self.on_change.borrow_mut().push(Rc::new(f));
     }
 
     fn notify(&self) {
-        for f in self.on_change.borrow().iter() {
+        // On a copy: a callback may add callbacks.
+        let fs: Vec<_> = self.on_change.borrow().clone();
+        for f in fs {
             f();
         }
     }

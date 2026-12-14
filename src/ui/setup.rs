@@ -296,7 +296,7 @@ fn form(win: &Window, pushed: bool) -> (gtk::Widget, ()) {
         });
     }
     // For checking flows on a device: PAPERCTRL_TEST_SETUP="<address>|<username>|<password>" fills the form and connects.
-    if let Some(v) = std::env::var("PAPERCTRL_TEST_SETUP").ok().filter(|_| !pushed) {
+    if let Some(v) = crate::hook!("PAPERCTRL_TEST_SETUP").ok().filter(|_| !pushed) {
         let p: Vec<&str> = v.splitn(3, '|').collect();
         if p.len() == 3 {
             address.set_text(p[0]);

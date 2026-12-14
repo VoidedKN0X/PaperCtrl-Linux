@@ -18,5 +18,7 @@
  "{n}": "{n}",
  "{n} h ago": "{n} u geleden",
  "{n} min ago": "{n} min geleden",
- "{title}: {from} → {to}": "{title}: {from} → {to}"
+ "{title}: {from} → {to}": "{title}: {from} → {to}",
+ "Run in the background": "Op de achtergrond draaien",
+ "Keeps PaperCtrl running after you close it, and starts it when you log in. Off: no reminders or push while it's closed, and waiting uploads go out when you open it again.": "Houdt PaperCtrl actief nadat je het sluit, en start het wanneer je inlogt. Uit: geen herinneringen of push terwijl het gesloten is, en wachtende uploads gaan pas weg wanneer je het weer opent."
 }

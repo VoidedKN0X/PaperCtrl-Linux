@@ -39,6 +39,10 @@ fn fill(win: &Window, body: &gtk::Box) {
         prefs::update(|p| p.inbox_digest = on);
         crate::notify::apply();
     }));
+    g.add(&widgets::switch_row(t("Run in the background"), Some(t("Keeps PaperCtrl running after you close it, and starts it when you log in. Off: no reminders or push while it's closed, and waiting uploads go out when you open it again.")), None, p.run_in_background, |on| {
+        prefs::update(|p| p.run_in_background = on);
+        crate::notify::apply();
+    }));
     let w = win.clone();
     g.add(&widgets::nav_row(t("Push from Paperless (ntfy)"), Some(if p.push_enabled { t("On") } else { t("Off: get notified about documents added by email or the consume folder") }), Some("preferences-system-notifications-symbolic"), move || ntfy(&w)));
     body.append(&g.root);

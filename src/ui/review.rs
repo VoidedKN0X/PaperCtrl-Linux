@@ -484,7 +484,8 @@ pub fn page_edit(win: &Window, id: &str) {
                         save(p);
                         // Remember the last filter for new pages.
                         prefs::update(|x| x.scan_filter = fl.name().into());
-                        if let Some(a) = again.borrow().clone() {
+                        let a_now = again.borrow().clone();
+                        if let Some(a) = a_now {
                             a();
                         }
                     });

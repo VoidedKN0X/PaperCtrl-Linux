@@ -17,5 +17,7 @@
  "{kind} · {address}": "{kind} · {address}",
  "{n}": "{n}",
  "{n} h ago": "il y a {n} h",
- "{n} min ago": "il y a {n} min"
+ "{n} min ago": "il y a {n} min",
+ "Run in the background": "Fonctionner en arrière-plan",
+ "Keeps PaperCtrl running after you close it, and starts it when you log in. Off: no reminders or push while it's closed, and waiting uploads go out when you open it again.": "Garde PaperCtrl actif après sa fermeture et le lance à la connexion. Désactivé : pas de rappels ni de push quand il est fermé, et les envois en attente partent quand vous le rouvrez."
 }

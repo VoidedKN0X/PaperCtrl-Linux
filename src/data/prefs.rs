@@ -27,6 +27,9 @@ pub struct Prefs {
     pub notify_added: bool,
     pub notify_failed: bool,
     pub inbox_digest: bool,
+    /// "Run in the background": PaperCtrl keeps running after its window closes and starts at login
+    /// (waiting uploads, the inbox reminder, ntfy). Off: nothing runs while it's closed.
+    pub run_in_background: bool,
     /// Push from Paperless through ntfy.
     pub push_enabled: bool,
     /// Your ntfy server, e.g. https://ntfy.example.com.
@@ -62,6 +65,7 @@ impl Default for Prefs {
             notify_added: true,
             notify_failed: true,
             inbox_digest: false,
+            run_in_background: true,
             push_enabled: false,
             push_server: String::new(),
             push_topic: String::new(),

@@ -108,7 +108,8 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
     let redraw: Rc<dyn Fn()> = {
         let r = render.clone();
         Rc::new(move || {
-            if let Some(f) = r.borrow().clone() {
+            let f_now = r.borrow().clone();
+            if let Some(f) = f_now {
                 f();
             }
         })

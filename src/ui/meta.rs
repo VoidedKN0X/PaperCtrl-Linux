@@ -39,7 +39,8 @@ pub fn editor(win: &Window, server: &str, meta: Rc<RefCell<UploadMeta>>, show_ti
             let Some(c) = servers::client_for(&server) else { return };
             loading.set(true);
             *error.borrow_mut() = None;
-            if let Some(f) = rebuild.borrow().clone() {
+            let f_now = rebuild.borrow().clone();
+            if let Some(f) = f_now {
                 f();
             }
             let (md, error, loading, rebuild) = (md.clone(), error.clone(), loading.clone(), rebuild.clone());
@@ -50,7 +51,8 @@ pub fn editor(win: &Window, server: &str, meta: Rc<RefCell<UploadMeta>>, show_ti
                     Ok(m) => *md.borrow_mut() = Some(Rc::new((*m).clone())),
                     Err(e) => *error.borrow_mut() = Some(crate::api::humanize(&e)),
                 }
-                if let Some(f) = rebuild.borrow().clone() {
+                let f_now = rebuild.borrow().clone();
+                if let Some(f) = f_now {
                     f();
                 }
             });
@@ -65,7 +67,8 @@ pub fn editor(win: &Window, server: &str, meta: Rc<RefCell<UploadMeta>>, show_ti
             let cur = meta.borrow().clone();
             let auto = t("Automatic");
             let g = Group::new(None).with_footer(t("Anything left on Automatic is filled in by Paperless' own matching after it reads the document."));
-            if let Some(e) = error.borrow().clone() {
+            let e_now = error.borrow().clone();
+            if let Some(e) = e_now {
                 let r = widgets::row(t("Couldn't load your tags and correspondents"), Some(&e), None);
                 let l = load.clone();
                 let b = gtk::Button::builder().label(t("Retry")).css_classes(["flat"]).valign(gtk::Align::Center).build();
