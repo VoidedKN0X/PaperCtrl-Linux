@@ -295,6 +295,17 @@ fn form(win: &Window, pushed: bool) -> (gtk::Widget, ()) {
             }
         });
     }
+    // For checking flows on a device: PAPERCTRL_TEST_SETUP="<address>|<username>|<password>" fills the form and connects.
+    if let Some(v) = std::env::var("PAPERCTRL_TEST_SETUP").ok().filter(|_| !pushed) {
+        let p: Vec<&str> = v.splitn(3, '|').collect();
+        if p.len() == 3 {
+            address.set_text(p[0]);
+            username.set_text(p[1]);
+            password.set_text(p[2]);
+            let b = connect_btn.clone();
+            gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(1500), move || b.emit_clicked());
+        }
+    }
     for e in [password.clone().upcast::<adw::EntryRow>(), code.clone(), token.clone().upcast()] {
         let (b, r) = (connect_btn.clone(), ready.clone());
         e.connect_entry_activated(move |_| {

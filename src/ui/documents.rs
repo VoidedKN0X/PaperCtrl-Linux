@@ -486,12 +486,13 @@ pub fn filter_sheet(win: &Window, initial: Query, md: Rc<Metadata>, on_apply: im
             let modes = gtk::Box::new(gtk::Orientation::Horizontal, 0);
             modes.add_css_class("linked");
             modes.add_css_class("segmented");
-            modes.set_homogeneous(true);
             modes.set_margin_start(16);
             modes.set_margin_end(16);
             let mut first: Option<gtk::ToggleButton> = None;
             for m in TextMode::ALL {
-                let b = gtk::ToggleButton::builder().label(m.label()).active(cur.text_mode == m).build();
+                // The label may shorten, so the four choices always fit across a phone screen.
+                let lbl = gtk::Label::builder().label(m.label()).ellipsize(gtk::pango::EllipsizeMode::End).build();
+                let b = gtk::ToggleButton::builder().child(&lbl).tooltip_text(m.label()).hexpand(true).active(cur.text_mode == m).build();
                 if let Some(f0) = &first {
                     b.set_group(Some(f0));
                 } else {
