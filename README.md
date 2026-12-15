@@ -10,6 +10,10 @@ series design and the same wording, in English, Dutch, French and German.
 Part of the Ctrl series by VKNXWorks. PaperCtrl is an independent app and isn't made by or affiliated
 with the Paperless-ngx project.
 
+## Screenshots
+
+<p><img src="data/screenshots/1-documents.png" width="200" alt="Your Paperless-ngx documents"> <img src="data/screenshots/2-inbox.png" width="200" alt="The inbox to sort"> <img src="data/screenshots/3-organise.png" width="200" alt="Tags, people and types"></p>
+
 ## Features
 
 - **Scanner** with live edge detection, auto-capture once the page holds still, multi-page documents,

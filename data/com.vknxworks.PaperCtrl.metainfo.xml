@@ -22,6 +22,24 @@
     </ul>
   </description>
   <launchable type="desktop-id">com.vknxworks.PaperCtrl.desktop</launchable>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Your Paperless-ngx documents</caption>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/PaperCtrl-Linux/main/data/screenshots/1-documents.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The inbox to sort</caption>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/PaperCtrl-Linux/main/data/screenshots/2-inbox.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Tags, people and types</caption>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/PaperCtrl-Linux/main/data/screenshots/3-organise.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Scan and upload</caption>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/PaperCtrl-Linux/main/data/screenshots/4-scan.png</image>
+    </screenshot>
+  </screenshots>
   <url type="homepage">https://github.com/VoidedKN0X/PaperCtrl-Linux</url>
   <url type="bugtracker">https://github.com/VoidedKN0X/PaperCtrl-Linux/issues</url>
   <url type="vcs-browser">https://github.com/VoidedKN0X/PaperCtrl-Linux</url>
