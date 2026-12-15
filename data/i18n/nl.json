@@ -1,7 +1,7 @@
 {
 "\"{name}\" is deleted for good. It doesn't go to the trash. The other versions stay.": "“{name}” wordt definitief verwijderd. Ze gaat niet naar de prullenbak. De andere versies blijven.",
 "1. In Paperless, open Workflows and add one.\n2. Trigger: Document Added (and, if you like, Document Updated).\n3. Action: Webhook. URL: PaperCtrl's push address above. Turn on “Send as JSON” and leave “Use parameters” off.\n4. Body: paste the text below.\n5. Save. The next document Paperless adds shows up as a notification.": "1. Open in Paperless Workflows en voeg er een toe.\n2. Trigger: Document Added (en, als je wilt, Document Updated).\n3. Actie: Webhook. URL: het pushadres van PaperCtrl hierboven. Zet “Send as JSON” aan en laat “Use parameters” uit.\n4. Body: plak de tekst hieronder.\n5. Sla op. Het volgende document dat Paperless toevoegt, verschijnt als melding.",
-"192.168.1.20:8000": "192.168.1.20:8000",
+"192.168.0.20:8000": "192.168.0.20:8000",
 "A document needs at least one page.": "Een document heeft minstens één pagina nodig.",
 "A fingerprint was added or removed. Unlock with your PIN, then turn fingerprint unlock on again.": "Er is een vingerafdruk toegevoegd of verwijderd. Ontgrendel met je pincode en zet ontgrendelen met vingerafdruk daarna opnieuw aan.",
 "A new document starts after this page": "Na deze pagina begint een nieuw document",

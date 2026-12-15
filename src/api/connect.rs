@@ -260,7 +260,7 @@ mod tests {
     #[test]
     fn addresses() {
         assert_eq!(normalise_address("paperless.example.com").as_deref(), Some("https://paperless.example.com/"));
-        assert_eq!(normalise_address("http://192.168.1.20:8000/api/").as_deref(), Some("http://192.168.1.20:8000/"));
+        assert_eq!(normalise_address("http://192.168.0.20:8000/api/").as_deref(), Some("http://192.168.0.20:8000/"));
         assert_eq!(normalise_address("example.com/paperless").as_deref(), Some("https://example.com/paperless/"));
         assert_eq!(normalise_address("  "), None);
     }

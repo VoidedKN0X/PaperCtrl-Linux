@@ -1,7 +1,7 @@
 {
 "\"{name}\" is deleted for good. It doesn't go to the trash. The other versions stay.": "\"{name}\" wird endgültig gelöscht. Sie kommt nicht in den Papierkorb. Die anderen Versionen bleiben.",
 "1. In Paperless, open Workflows and add one.\n2. Trigger: Document Added (and, if you like, Document Updated).\n3. Action: Webhook. URL: PaperCtrl's push address above. Turn on “Send as JSON” and leave “Use parameters” off.\n4. Body: paste the text below.\n5. Save. The next document Paperless adds shows up as a notification.": "1. Öffne in Paperless Workflows und füge einen hinzu.\n2. Auslöser: Document Added (und wenn du willst Document Updated).\n3. Aktion: Webhook. URL: die Push-Adresse von PaperCtrl oben. Schalte „Send as JSON“ ein und lass „Use parameters“ aus.\n4. Body: Füge den Text unten ein.\n5. Speichern. Das nächste Dokument, das Paperless hinzufügt, erscheint als Benachrichtigung.",
-"192.168.1.20:8000": "192.168.1.20:8000",
+"192.168.0.20:8000": "192.168.0.20:8000",
 "A document needs at least one page.": "Ein Dokument braucht mindestens eine Seite.",
 "A fingerprint was added or removed. Unlock with your PIN, then turn fingerprint unlock on again.": "Ein Fingerabdruck wurde hinzugefügt oder entfernt. Entsperre mit deiner PIN und schalte das Entsperren per Fingerabdruck dann wieder ein.",
 "A new document starts after this page": "Nach dieser Seite beginnt ein neues Dokument",

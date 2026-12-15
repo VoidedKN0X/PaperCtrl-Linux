@@ -82,7 +82,7 @@ fn form(win: &Window, pushed: bool) -> (gtk::Widget, ()) {
     let lan_box = gtk::Box::new(gtk::Orientation::Vertical, 10);
     lan_box.set_visible(false);
     let lan_list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
-    let lan = entry(t("Home-network address (optional)"), t("192.168.1.20:8000"), gtk::InputPurpose::Url);
+    let lan = entry(t("Home-network address (optional)"), t("192.168.0.20:8000"), gtk::InputPurpose::Url);
     lan_list.append(&lan);
     lan_box.append(&lan_list);
     let lan_http = notice("channel-insecure-symbolic", t("Not encrypted (HTTP). While you use this address, your token and documents go to it in the clear."), true);

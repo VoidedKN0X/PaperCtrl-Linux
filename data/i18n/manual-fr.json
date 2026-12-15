@@ -1,5 +1,5 @@
 {
-"192.168.1.20:8000": "192.168.1.20:8000",
+"192.168.0.20:8000": "192.168.0.20:8000",
 "Couldn't open the keyring to keep your login safe.": "Impossible d'ouvrir le trousseau pour protéger votre connexion.",
 "Couldn't save the settings.": "Impossible d'enregistrer les paramètres.",
 "GNU General Public License v3.0": "GNU General Public License v3.0",
