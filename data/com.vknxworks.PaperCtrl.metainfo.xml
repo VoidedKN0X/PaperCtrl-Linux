@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.vknxworks.PaperCtrl</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>PaperCtrl</name>
+  <summary>Scan paper into Paperless-ngx and browse your documents</summary>
+  <developer id="com.vknxworks">
+    <name>VKNXWorks</name>
+  </developer>
+  <description>
+    <p>PaperCtrl scans paper into Paperless-ngx and lets you browse your documents. It is the Linux port of PaperCtrl for Android.</p>
+    <p>PaperCtrl is an independent app and isn't made by or affiliated with the Paperless-ngx project. Written natively in Rust with GTK 4 and libadwaita for postmarketOS and other Linux phones with Phosh: no Android runtime, no emulation, no web view.</p>
+    <ul>
+      <li>Document scanner with details before uploading</li>
+      <li>An upload queue that keeps working offline</li>
+      <li>Inbox, documents and a document viewer</li>
+      <li>Keep documents on the phone</li>
+      <li>Organise tags, correspondents and document types</li>
+      <li>Notifications, several servers and accounts</li>
+      <li>Encrypted at rest, with app lock</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">com.vknxworks.PaperCtrl.desktop</launchable>
+  <url type="homepage">https://github.com/VoidedKN0X/PaperCtrl-Linux</url>
+  <url type="bugtracker">https://github.com/VoidedKN0X/PaperCtrl-Linux/issues</url>
+  <url type="vcs-browser">https://github.com/VoidedKN0X/PaperCtrl-Linux</url>
+  <categories>
+    <category>Office</category>
+    <category>Scanning</category>
+    <category>Network</category>
+  </categories>
+  <provides>
+    <binary>paperctrl</binary>
+  </provides>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>touch</control>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.7" date="2026-12-15">
+      <description>
+        <p>Full review: memory leaks fixed, lower idle battery use, smoother scrolling with the Android blur, text grows with the system text size, no keyboard popping up on page open, a "Run in the background" switch where the app can run in the background, translations and dates in your language, and many smaller look and stability fixes.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/PaperCtrl-Linux/releases/tag/v1.0.7</url>
+    </release>
+    <release version="1.0.6" date="2026-12-14">
+      <description>
+        <p>Can hand its notifications to NtfyCtrl, the shared ntfy service: one small background process for all Ctrl apps instead of each app staying resident. Notifications look exactly the same. Without NtfyCtrl the app works on its own as before.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/PaperCtrl-Linux/releases/tag/v1.0.6</url>
+    </release>
+    <release version="1.0.5" date="2026-12-14">
+      <description>
+        <p>Screens line up with the Android app: content and top bars 20 px from both edges, no doubled top bar padding.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/PaperCtrl-Linux/releases/tag/v1.0.5</url>
+    </release>
+    <release version="1.0.4" date="2026-12-14">
+      <description>
+        <p>The Ctrl Tonal look of the Android app: colours from one tone (colour from the system accent by default), floating tab bar, new cards and top bars, new app icon, system fonts.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/PaperCtrl-Linux/releases/tag/v1.0.4</url>
+    </release>
+    <release version="1.0.3" date="2026-12-14">
+      <description>
+        <p>Filter sheet and the searchable PDF switch fit the screen; short values no longer break over lines; Source code and Report a bug link to this repo.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/PaperCtrl-Linux/releases/tag/v1.0.3</url>
+    </release>
+    <release version="1.0.2" date="2026-12-13">
+      <description>
+        <p>The app could make two encryption keys at once and lose data sealed with the first; background checks could hang the first time they needed the keyring.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/PaperCtrl-Linux/releases/tag/v1.0.2</url>
+    </release>
+    <release version="1.0.1" date="2026-12-13">
+      <description>
+        <p>Background checks could hang the first time they needed the keyring.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/PaperCtrl-Linux/releases/tag/v1.0.1</url>
+    </release>
+    <release version="1.0.0" date="2026-12-13">
+      <description>
+        <p>First release.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/PaperCtrl-Linux/releases/tag/v1.0.0</url>
+    </release>
+  </releases>
+</component>

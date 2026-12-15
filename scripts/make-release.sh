@@ -8,7 +8,7 @@ sh scripts/build-phone.sh --release
 R=target/release-pkg/PaperCtrl-Linux-$V-aarch64-alpine
 rm -rf "$R"; mkdir -p "$R"
 cp target/aarch64-unknown-linux-musl/release/paperctrl "$R/"
-cp data/com.vknxworks.PaperCtrl.desktop data/icons/com.vknxworks.PaperCtrl.png LICENSE "$R/"
+cp data/com.vknxworks.PaperCtrl.desktop data/com.vknxworks.PaperCtrl.metainfo.xml data/icons/com.vknxworks.PaperCtrl.png LICENSE "$R/"
 cat > "$R/install.sh" <<'INST'
 #!/bin/sh
 # Installs PaperCtrl for the current user (no root). Run on the phone:  sh install.sh
