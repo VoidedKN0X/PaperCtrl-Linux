@@ -167,11 +167,23 @@ pub fn decode(path: &Path, max_side: Option<usize>) -> Result<Rgba> {
 }
 
 pub fn decode_bytes(bytes: &[u8]) -> Result<Rgba> {
+    decode_bytes_max(bytes, usize::MAX)
+}
+
+/// Like decode_bytes, scaled down (if larger) so its longer side is at most `max_side` pixels.
+pub fn decode_bytes_max(bytes: &[u8], max_side: usize) -> Result<Rgba> {
     let loader = gdk_pixbuf::PixbufLoader::new();
     loader.write(bytes)?;
     loader.close()?;
     let pb = loader.pixbuf().ok_or_else(|| anyhow::anyhow!("not an image"))?;
     let pb = pb.apply_embedded_orientation().unwrap_or(pb);
+    let long = pb.width().max(pb.height()) as usize;
+    let pb = if long > max_side {
+        let s = max_side as f64 / long as f64;
+        pb.scale_simple(((pb.width() as f64 * s).round() as i32).max(1), ((pb.height() as f64 * s).round() as i32).max(1), gdk_pixbuf::InterpType::Bilinear).unwrap_or(pb)
+    } else {
+        pb
+    };
     Ok(from_pixbuf(&pb))
 }
 

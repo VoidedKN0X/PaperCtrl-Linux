@@ -320,14 +320,18 @@ pub fn thumbnail(doc: &Document, width: i32, height: i32) -> gtk::Widget {
             return;
         }
         let c = s.client.clone();
-        let Ok(bytes) = rt::run(async move { c.thumbnail(id).await }).await else { return };
-        let loader = gtk::gdk_pixbuf::PixbufLoader::new();
-        if loader.write(&bytes).is_err() || loader.close().is_err() {
+        // Decoded and scaled to the size it shows at on a worker thread, so a fast scroll through a
+        // long list never waits for a picture on the main thread.
+        let max = (width.max(height).max(1) * 3) as usize;
+        let Ok(Some(img)) = rt::run(async move {
+            let bytes = c.thumbnail(id).await?;
+            Ok::<_, anyhow::Error>(tokio::task::spawn_blocking(move || crate::pdf::decode_bytes_max(&bytes, max).ok()).await.ok().flatten())
+        })
+        .await
+        else {
             return;
-        }
-        let Some(pb) = loader.pixbuf() else { return };
-        #[allow(deprecated)]
-        let tex: gdk::Texture = gdk::Texture::for_pixbuf(&pb);
+        };
+        let tex = crate::pdf::texture(&img);
         THUMBS.with(|c| {
             let mut c = c.borrow_mut();
             if c.len() > 400 {
