@@ -77,6 +77,8 @@ fn main() -> gtk::glib::ExitCode {
     gio::resources_register_include!("paperctrl.gresource").expect("bundled resources");
     let app = adw::Application::builder().application_id(app_id()).flags(gio::ApplicationFlags::HANDLES_OPEN | gio::ApplicationFlags::HANDLES_COMMAND_LINE).build();
     app.connect_startup(|app| {
+        #[cfg(feature = "testhooks")]
+        ui::soak::font("PAPERCTRL_TEST_FONT");
         let p = data::prefs::load();
         theme::init("/com/vknxworks/PaperCtrl", &p.theme, p.wallpaper_colour, p.reduce_transparency);
         if let Some(d) = gtk::gdk::Display::default() {

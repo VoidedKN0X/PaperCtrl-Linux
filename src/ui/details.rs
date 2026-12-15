@@ -314,7 +314,7 @@ fn field_input(win: &Window, def: Option<CustomField>, value: Option<Value>, ena
             let fl = widgets::flow();
             for id in &ids {
                 let chip = gtk::Button::builder().css_classes(["chip-button"]).sensitive(enabled).build();
-                let c = adw::ButtonContent::builder().label(links.get(id).cloned().unwrap_or_else(|| format!("#{id}"))).icon_name("window-close-symbolic").build();
+                let c = adw::ButtonContent::builder().can_shrink(true).label(links.get(id).cloned().unwrap_or_else(|| format!("#{id}"))).icon_name("window-close-symbolic").build();
                 chip.set_child(Some(&c));
                 let (set, ids2, id) = (set.clone(), ids.clone(), *id);
                 chip.connect_clicked(move |_| set(Some(json!(ids2.iter().filter(|x| **x != id).collect::<Vec<_>>())), true));

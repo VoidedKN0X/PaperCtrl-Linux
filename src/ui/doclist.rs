@@ -313,6 +313,12 @@ pub fn thumbnail(doc: &Document, width: i32, height: i32) -> gtk::Widget {
     let id = doc.id;
     let weak = pic.downgrade();
     rt::spawn_local(async move {
+        // A few at a time (a long list asks for each), and none for rows that are gone meanwhile.
+        static GATE: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(6);
+        let _turn = GATE.acquire().await;
+        if weak.upgrade().is_none() {
+            return;
+        }
         let c = s.client.clone();
         let Ok(bytes) = rt::run(async move { c.thumbnail(id).await }).await else { return };
         let loader = gtk::gdk_pixbuf::PixbufLoader::new();

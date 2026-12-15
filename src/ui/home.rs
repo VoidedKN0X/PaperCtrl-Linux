@@ -147,5 +147,17 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         let w = win.clone();
         gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(600), move || w.open_target(&p));
     }
+    // PAPERCTRL_TEST_SOAK=<secs> (test builds): every few seconds the next tab or screen, for long runs.
+    #[cfg(feature = "testhooks")]
+    {
+        let steps = ["inbox", "documents", "document/3", "scan-tab", "organise", "settings", "search", "document/7", "you", "queue", "servers", "filters", "offline"]
+            .into_iter()
+            .map(|t| {
+                let w = win.clone();
+                (t, std::rc::Rc::new(move || w.open_target(t)) as std::rc::Rc<dyn Fn()>)
+            })
+            .collect();
+        crate::ui::soak::start(win.widget(), "PAPERCTRL_TEST_SOAK", "PAPERCTRL_TEST_FONT", steps);
+    }
     adw::NavigationPage::builder().title("PaperCtrl").tag("home").child(&overlay).build()
 }

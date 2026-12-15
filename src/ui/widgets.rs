@@ -113,6 +113,7 @@ impl Group {
     pub fn clear(&self) {
         while let Some(c) = self.list.first_child() {
             self.list.remove(&c);
+            crate::ui::release::removed(&c);
         }
     }
 }
@@ -660,8 +661,10 @@ pub fn banner(text: &str, button: Option<(&str, Box<dyn Fn()>)>) -> gtk::Box {
 /// Runs `f` every 30 seconds while `owner` is on screen and the window is active ("Live updates").
 pub fn live(owner: &impl IsA<gtk::Widget>, f: impl Fn() + 'static) {
     let weak = owner.upcast_ref::<gtk::Widget>().downgrade();
+    // Held weakly by the timer, kept by the owner (release.rs), so a closed screen stops it.
+    let f = crate::ui::release::tie(owner, std::rc::Rc::new(f));
     glib::timeout_add_seconds_local(30, move || {
-        let Some(w) = weak.upgrade() else { return glib::ControlFlow::Break };
+        let (Some(w), Some(f)) = (weak.upgrade(), f.upgrade()) else { return glib::ControlFlow::Break };
         let active = w.root().and_downcast::<gtk::Window>().is_some_and(|r| r.is_active() && r.is_visible());
         if w.is_mapped() && active && crate::data::prefs::load().live_updates && !crate::data::servers::sealed_shut() {
             f();
@@ -684,6 +687,7 @@ pub fn on_near_end(sc: &gtk::ScrolledWindow, f: impl Fn() + 'static) {
 pub fn clear_box(b: &gtk::Box) {
     while let Some(c) = b.first_child() {
         b.remove(&c);
+        crate::ui::release::removed(&c);
     }
 }
 
@@ -725,7 +729,7 @@ pub fn scroll_clamp(body: &impl IsA<gtk::Widget>) -> adw::Clamp {
 /// A button's label, with an icon in front when there is one.
 pub fn set_content(b: &gtk::Button, label: &str, icon: Option<&str>) {
     match icon {
-        Some(i) => b.set_child(Some(&adw::ButtonContent::builder().label(label).icon_name(i).build())),
+        Some(i) => b.set_child(Some(&adw::ButtonContent::builder().can_shrink(true).label(label).icon_name(i).build())),
         None => b.set_child(Some(&gtk::Label::builder().label(label).ellipsize(gtk::pango::EllipsizeMode::End).build())),
     }
 }

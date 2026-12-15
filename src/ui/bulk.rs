@@ -120,7 +120,7 @@ pub fn bar(win: &Window, selected: Vec<i64>, md: Rc<Metadata>, inbox_tags: Vec<i
     menu_btn.set_popover(Some(&pop));
     let item = |label: &str, icon: &str, destructive: bool, f: Box<dyn Fn()>| {
         let b = gtk::Button::builder().css_classes(["flat", "menu-item"]).build();
-        let c = adw::ButtonContent::builder().label(label).icon_name(icon).halign(gtk::Align::Start).build();
+        let c = adw::ButtonContent::builder().can_shrink(true).label(label).icon_name(icon).halign(gtk::Align::Start).build();
         b.set_child(Some(&c));
         if destructive {
             b.add_css_class("error-text");

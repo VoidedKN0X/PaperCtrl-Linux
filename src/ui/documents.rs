@@ -142,7 +142,7 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
             widgets::clear_box(&toolbar);
             let fb = gtk::ToggleButton::builder().active(q.filter_count() > 0).build();
             let label = if q.filter_count() > 0 { format!("{} · {}", t("Filters"), q.filter_count()) } else { t("Filters").to_string() };
-            fb.set_child(Some(&adw::ButtonContent::builder().icon_name("paper-filter-symbolic").label(label).build()));
+            fb.set_child(Some(&adw::ButtonContent::builder().can_shrink(true).icon_name("paper-filter-symbolic").label(label).build()));
             {
                 let (win, model, md) = (win.clone(), model.clone(), md.clone());
                 let (search, q2) = (search.clone(), q.clone());
@@ -156,7 +156,7 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
             }
             toolbar.append(&fb);
             let sort = gtk::MenuButton::builder().build();
-            sort.set_child(Some(&adw::ButtonContent::builder().icon_name("view-sort-descending-symbolic").label(format!("{}{}", q.sort.label(), if q.reverse { " ↓" } else { " ↑" })).build()));
+            sort.set_child(Some(&adw::ButtonContent::builder().can_shrink(true).icon_name("view-sort-descending-symbolic").label(format!("{}{}", q.sort.label(), if q.reverse { " ↓" } else { " ↑" })).build()));
             let pop = gtk::Popover::new();
             let col = gtk::Box::new(gtk::Orientation::Vertical, 2);
             for fld in SortField::ALL.into_iter().filter(|x| *x != SortField::Score || q.is_full_text()) {
@@ -376,7 +376,7 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
                             FoundKind::View => "Saved view",
                         });
                         let b = gtk::Button::builder().css_classes(["chip-button", "found"]).tooltip_text(kind_label).build();
-                        b.set_child(Some(&adw::ButtonContent::builder().icon_name(icon).label(&fd.name).build()));
+                        b.set_child(Some(&adw::ButtonContent::builder().can_shrink(true).icon_name(icon).label(&fd.name).build()));
                         let (fd, model, views, win, e, ss, fs) = (fd.clone(), model.clone(), views.clone(), win.clone(), e.clone(), suggest_sc.clone(), found_sc.clone());
                         b.connect_clicked(move |_| {
                             let target = match fd.kind {

@@ -218,7 +218,7 @@ fn build(win: &Window, model: &Rc<Model>, outer: &gtk::Stack, reset: &gtk::Butto
             tools.set_visible(!s.selected.is_empty());
             let tool = |icon: &str, label: &str, danger: bool, f: Box<dyn Fn()>| {
                 let b = gtk::Button::builder().css_classes(["flat", "page-tool"]).tooltip_text(label).build();
-                b.set_child(Some(&adw::ButtonContent::builder().icon_name(icon).label(label).build()));
+                b.set_child(Some(&adw::ButtonContent::builder().can_shrink(true).icon_name(icon).label(label).build()));
                 if danger {
                     b.add_css_class("error-text");
                 }

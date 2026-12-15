@@ -979,7 +979,7 @@ fn menu(win: &Window, model: &Rc<Model>) -> gtk::Popover {
     let feats = server.as_ref().map(|s| crate::api::models::server_features(s.api_version, s.server_version.as_deref())).unwrap_or(crate::api::models::server_features(9, None));
     let item = |label: &str, icon: &str, destructive: bool, sensitive: bool, f: Box<dyn Fn()>| {
         let b = gtk::Button::builder().css_classes(["flat", "menu-item"]).sensitive(sensitive).build();
-        b.set_child(Some(&adw::ButtonContent::builder().label(label).icon_name(icon).halign(gtk::Align::Start).build()));
+        b.set_child(Some(&adw::ButtonContent::builder().can_shrink(true).label(label).icon_name(icon).halign(gtk::Align::Start).build()));
         if destructive {
             b.add_css_class("error-text");
         }
@@ -1140,20 +1140,14 @@ fn content_tab(content: &str) -> gtk::Widget {
             matches.set_visible(false);
             return;
         }
-        let lower = text.to_lowercase();
         let mut n = 0;
         let mut first = None;
-        let mut from = 0;
-        while let Some(pos) = lower[from..].find(&q) {
-            let start = from + pos;
-            let sc_ = lower[..start].chars().count() as i32;
-            let ec = sc_ + q.chars().count() as i32;
+        for (sc_, ec) in find_all(&text, &q) {
             buf.apply_tag(&tag, &buf.iter_at_offset(sc_), &buf.iter_at_offset(ec));
             if first.is_none() {
                 first = Some(sc_);
             }
             n += 1;
-            from = start + q.len().max(1);
         }
         matches.set_label(&p("{n} match", "{n} matches", n, &[]));
         matches.set_visible(true);
@@ -1163,6 +1157,34 @@ fn content_tab(content: &str) -> gtk::Widget {
         }
     });
     b.upcast()
+}
+
+/// Where `q` (lowercase) is in `text`, ignoring case, as (start, end) character offsets in `text`
+/// itself: a lowercased copy can have more characters than the original (İ), so its offsets can't be used.
+fn find_all(text: &str, q: &str) -> Vec<(i32, i32)> {
+    let q: Vec<char> = q.chars().collect();
+    // Each lowercased character with the offset of the character it came from.
+    let low: Vec<(char, usize)> = text.chars().enumerate().flat_map(|(i, c)| c.to_lowercase().map(move |l| (l, i))).collect();
+    let mut out = vec![];
+    let mut i = 0;
+    while !q.is_empty() && i + q.len() <= low.len() {
+        if low[i..i + q.len()].iter().map(|x| x.0).eq(q.iter().copied()) {
+            out.push((low[i].1 as i32, low[i + q.len() - 1].1 as i32 + 1));
+            i += q.len();
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod find_tests {
+    #[test]
+    fn find_all_non_ascii() {
+        assert_eq!(super::find_all("İstanbul invoice", "invoice"), vec![(9, 16)]);
+        assert_eq!(super::find_all("Abc abc", "abc"), vec![(0, 3), (4, 7)]);
+    }
 }
 
 fn notes_tab(win: &Window, model: &Rc<Model>) -> gtk::Widget {
@@ -1229,6 +1251,8 @@ fn notes_tab(win: &Window, model: &Rc<Model>) -> gtk::Widget {
             })
         };
         me.replace(Some(f.clone()));
+        // `f` refers to itself through `me`: let go of it with the screen (release.rs).
+        crate::ui::release::on_close(&b, move || drop(me.take()));
         f
     };
     {
@@ -1528,6 +1552,10 @@ fn permissions_sheet(win: &Window, model: &Rc<Model>) {
         })
     };
     rebuild.replace(Some(fill.clone()));
+    {
+        let rebuild = rebuild.clone();
+        crate::ui::release::on_close(&groups_box, move || drop(rebuild.take()));
+    }
     fill();
     if let Some(s) = servers::active() {
         let (users, groups, fill) = (users.clone(), groups.clone(), fill.clone());

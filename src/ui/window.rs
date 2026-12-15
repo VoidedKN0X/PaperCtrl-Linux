@@ -67,6 +67,8 @@ impl Window {
                 crate::ui::lock::on_background();
             }
         });
+        // Closed screens are freed (release.rs).
+        crate::ui::release::watch(&win, &nav);
         let this = Self(Rc::new(Inner {
             win,
             nav,
