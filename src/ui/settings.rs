@@ -130,6 +130,12 @@ fn fill(win: &Window, body: &gtk::Box) {
     g.add(&widgets::switch_row(t("Live updates"), Some(t("While the Inbox, the Documents list or a document is open, PaperCtrl checks your server every 30 seconds and shows what changed by itself. Nothing is checked while the app is in the background.")), Some("view-refresh-symbolic"), p.live_updates, |on| {
         prefs::update(|p| p.live_updates = on);
     }));
+    let w = win.clone();
+    g.add(&widgets::switch_row(t("Offer for PDFs and pictures"), Some(t("PaperCtrl shows up under \"Open with\" for PDF files and pictures, to upload them to Paperless. It never opens them by default.")), Some("document-send-symbolic"), crate::data::openwith::enabled(), move |on| {
+        if !crate::data::openwith::set(on) {
+            w.toast(t("Couldn't save the settings."));
+        }
+    }));
     body.append(&g.root);
 
     let g = Group::new(Some(t("Scanning"))).with_footer(t("Standard suits most letters and bills. High keeps fine print sharper but makes larger files."));

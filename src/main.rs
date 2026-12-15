@@ -86,6 +86,8 @@ fn main() -> gtk::glib::ExitCode {
         }
         // Viewed documents never outlive the app run that downloaded them.
         data::files::clear_viewed();
+        // "Open with PaperCtrl" (when chosen) points at the installed binary.
+        data::openwith::refresh();
         let quit = gio::SimpleAction::new("quit", None);
         let a = app.clone();
         quit.connect_activate(move |_, _| a.quit());
@@ -152,6 +154,12 @@ fn activate(app: &adw::Application, show: bool) {
     // Started at login while NtfyCtrl does the background work: start-up already handed over
     // (registration up to date, own autostart entry gone). Only waiting uploads need PaperCtrl.
     if !show && ui::window::Window::current().is_none() && ntfyctrl::in_use() && !notify::keeps_running() {
+        return;
+    }
+    // Started at login from an entry left behind while "Run in the background" is off (or with nothing
+    // to do in the background): tidy the entry up and end.
+    if !show && ui::window::Window::current().is_none() && !notify::keeps_running() {
+        notify::refresh_background();
         return;
     }
     if let Some(w) = ui::window::Window::current() {

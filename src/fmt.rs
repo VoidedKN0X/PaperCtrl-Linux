@@ -87,9 +87,7 @@ pub fn date(iso: &str) -> String {
     let p: Vec<i32> = d.split('-').filter_map(|x| x.parse().ok()).collect();
     if p.len() == 3 {
         if let Ok(dt) = glib::DateTime::new(&glib::TimeZone::utc(), p[0], p[1], p[2], 12, 0, 0.0) {
-            if let Ok(s) = dt.format("%e %b %Y") {
-                return s.trim().to_string();
-            }
+            return crate::i18n::format_date(&dt, "%e %b %Y").trim().to_string();
         }
     }
     iso.to_string()

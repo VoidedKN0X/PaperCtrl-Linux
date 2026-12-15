@@ -3,6 +3,7 @@ pub mod files;
 pub mod keys;
 pub mod lock;
 pub mod metadata;
+pub mod openwith;
 pub mod prefs;
 pub mod query;
 pub mod queue;

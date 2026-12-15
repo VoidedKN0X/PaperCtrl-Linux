@@ -446,6 +446,11 @@ pub fn apply() {
     changed();
 }
 
+/// Brings the autostart entry and the NtfyCtrl registration in line with the settings.
+pub fn refresh_background() {
+    apply_background();
+}
+
 fn apply_background() {
     if !prefs::load().run_in_background {
         // "Run in the background" off: nothing starts PaperCtrl, and it ends with its window.

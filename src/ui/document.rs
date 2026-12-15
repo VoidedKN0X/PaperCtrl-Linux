@@ -44,7 +44,7 @@ pub struct Model {
     pub md: RefCell<Rc<Metadata>>,
     file_gen: Cell<u64>,
     opened_offline: RefCell<Vec<std::path::PathBuf>>,
-    listeners: RefCell<Vec<Box<dyn Fn(&str)>>>,
+    listeners: RefCell<Vec<Rc<dyn Fn(&str)>>>,
     pub win: Window,
 }
 
@@ -66,12 +66,14 @@ impl Model {
     }
     /// What changed: "doc", "file", "links", "working".
     fn emit(&self, what: &str) {
-        for l in self.listeners.borrow().iter() {
+        // A copy: a listener may add another one.
+        let all: Vec<Rc<dyn Fn(&str)>> = self.listeners.borrow().clone();
+        for l in all {
             l(what);
         }
     }
     pub fn on(&self, f: impl Fn(&str) + 'static) {
-        self.listeners.borrow_mut().push(Box::new(f));
+        self.listeners.borrow_mut().push(Rc::new(f));
     }
     pub fn dirty(&self) -> bool {
         match (self.doc.borrow().as_ref(), self.edit.borrow().as_ref()) {
@@ -604,6 +606,15 @@ pub fn open_at(win: &Window, id: i64, at: Option<String>) {
     });
     let outer = gtk::Stack::new();
     outer.add_named(&widgets::loading(), Some("loading"));
+    // The listeners hold the screen's widgets and the model: let go once it's closed (release.rs).
+    {
+        let m = Rc::downgrade(&model);
+        crate::ui::release::on_close(&outer, move || {
+            if let Some(m) = m.upgrade() {
+                m.listeners.borrow_mut().clear();
+            }
+        });
+    }
     let (page, header) = widgets::page("", &outer);
     let share_btn = widgets::icon_button("insert-link-symbolic", t("Share links"), {
         let (w, m) = (win.clone(), model.clone());
@@ -774,7 +785,7 @@ pub fn open_at(win: &Window, id: i64, at: Option<String>) {
                 let v = crate::ui::viewer::viewer(&win, &f);
                 v.set_vexpand(true);
                 preview.append(&v);
-            } else if let Some(err) = model.file_error.borrow().clone() {
+            } else if let Some(err) = { let v = model.file_error.borrow().clone(); v } {
                 let m = model.clone();
                 preview.append(&widgets::empty_with_button("x-office-document-symbolic", t("Couldn't load this"), Some(&err), t("Retry"), move || m.load_file()));
             } else {
@@ -1766,7 +1777,14 @@ fn email_sheet(win: &Window, model: &Rc<Model>) {
         let u = upd.clone();
         subject.connect_changed(move |_| u());
         let u = upd.clone();
-        mtv.buffer().connect_changed(move |_| u());
+        let buf = mtv.buffer();
+        let h = std::cell::Cell::new(Some(buf.connect_changed(move |_| u())));
+        // The buffer isn't a widget (release.rs leaves its handlers): this one holds the text view.
+        crate::ui::release::on_close(&mtv, move || {
+            if let Some(h) = h.take() {
+                buf.disconnect(h);
+            }
+        });
     }
     if let Some(s) = servers::active() {
         let (enabled, intro, upd) = (enabled.clone(), intro.clone(), upd.clone());

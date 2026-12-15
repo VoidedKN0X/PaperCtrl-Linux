@@ -8,7 +8,6 @@ Icon=com.vknxworks.PaperCtrl
 Terminal=false
 Categories=Office;Scanning;Network;GTK;
 Keywords=Paperless;Paperless-ngx;scanner;scan;documents;PDF;OCR;
-MimeType=application/pdf;image/jpeg;image/png;image/webp;image/tiff;image/gif;image/heic;
 StartupNotify=true
 X-Purism-FormFactor=Workstation;Mobile;
 Actions=scan;inbox;search;

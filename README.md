@@ -20,7 +20,7 @@ with the Paperless-ngx project.
   archive serial number (ASN), with the next free ASN or an ASN label read by the camera (barcode or QR)
 - **Upload queue** that works offline and uploads when your server is reachable, follows Paperless'
   processing and tells you when a document was added or why it wasn't
-- **Open with PaperCtrl** (the Linux side of "Share to PaperCtrl") from the file manager or any app for
+- **Open with PaperCtrl** (the Linux side of "Share to PaperCtrl", once switched on in Settings) from the file manager or any app for
   PDFs and images, and **Upload files** in the Scan tab for those and the other files Paperless accepts
   (office documents, text, mail); several images can be combined into one PDF
 - **Inbox** to sort new documents: swipe right when done (with undo), swipe left to edit with

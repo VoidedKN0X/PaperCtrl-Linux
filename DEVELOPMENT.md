@@ -45,3 +45,4 @@ like the system's text size and prints `TEST overflow` lines for anything wider 
 `CTRL_TEST_RELEASE=1` reports whether closed screens are freed (release.rs; `=0` keeps their handlers).
 `CTRL_BLUR_TRACK=0` makes the bar blur again on every change (blurbar.rs v5 trackers off).
 Run these in a private headless phoc (WLR_BACKENDS=headless, temp HOME/XDG, private D-Bus, throwaway keyring).
+`PAPERCTRL_TEST_CLOSE=<secs>` closes the window after that long (to measure the app hidden or quitting).

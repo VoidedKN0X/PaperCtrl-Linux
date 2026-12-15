@@ -179,7 +179,7 @@ pub fn open(win: &Window) {
                 return;
             }
             dragging.borrow_mut().take();
-            if let Some(o) = order.borrow_mut().take() {
+            if let Some(o) = { let v = order.borrow_mut().take(); v } {
                 session::reorder(&o);
             }
             fill();
