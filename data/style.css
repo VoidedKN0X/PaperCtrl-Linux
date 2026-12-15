@@ -24,7 +24,7 @@ button.suggested-action.pill, button.pill { border-radius: 999px; }
 /* The floating tab bar (CtrlBottomBar): a pill only as wide as its tabs, 60 tall, above the bottom,
    in the bar tone (42% see-through, solid with "Reduce transparency") with a thin edge and a soft shadow. */
 .ctrl-tabbar {
-  margin: 0 20px 20px 20px;
+  margin: 0 20px 12px 20px;
   padding: 0 6px;
   min-height: 60px;
   border-radius: 999px;
@@ -157,4 +157,4 @@ progressbar.shutter-ring progress { min-height: 4px; border-radius: 2px; backgro
 .pin-key { min-width: 72px; min-height: 60px; border-radius: 22px; font-size: 1.5em; font-weight: 600; }
 .lock-brand { font-size: 9.75pt; font-weight: 600; color: var(--ctrl-muted); }
 /* Toasts over the floating tab bar's height while the tabs show. */
-toastoverlay.above-bar > toast { margin-bottom: 84px; }
+toastoverlay.above-bar > toast { margin-bottom: 76px; }
