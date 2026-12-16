@@ -278,7 +278,7 @@ pub fn new_topic() -> String {
     use rand::Rng;
     let chars: Vec<char> = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".chars().collect();
     let mut r = rand::thread_rng();
-    format!("up{}", (0..12).map(|_| chars[r.gen_range(0..chars.len())]).collect::<String>())
+    format!("up{}", (0..22).map(|_| chars[r.gen_range(0..chars.len())]).collect::<String>())
 }
 
 /// PaperCtrl's push address: <ntfy server>/<topic>.

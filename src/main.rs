@@ -27,6 +27,7 @@ macro_rules! unhook {
 }
 
 mod api;
+mod nethost;
 mod data;
 mod fmt;
 mod i18n;
@@ -73,10 +74,26 @@ fn main() -> gtk::glib::ExitCode {
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "warn".into()))
         .init();
+    data::guard::harden_process();
     let _ = rt::rt();
+    // The app lock's state in the keyring and in the app's files are brought in line, off the start
+    // path (it asks the keyring). A lock that was taken off by deleting a file comes back on.
+    std::thread::spawn(|| {
+        if data::lock::reconcile() {
+            gtk::glib::MainContext::default().invoke(|| {
+                ui::lock::on_foreground();
+            });
+        }
+    });
     gio::resources_register_include!("paperctrl.gresource").expect("bundled resources");
     let app = adw::Application::builder().application_id(app_id()).flags(gio::ApplicationFlags::HANDLES_OPEN | gio::ApplicationFlags::HANDLES_COMMAND_LINE).build();
     app.connect_startup(|app| {
+        // The phone locks its screen or goes to sleep: PaperCtrl locks with it.
+        data::guard::on_screen_lock(|| {
+            if data::lock::enabled() && data::lock::is_open() {
+                ui::lock::lock_now();
+            }
+        });
         #[cfg(feature = "testhooks")]
         ui::soak::font("PAPERCTRL_TEST_FONT");
         let p = data::prefs::load();

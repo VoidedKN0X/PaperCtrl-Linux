@@ -93,6 +93,10 @@ fn api_url(base: &str, path: &str) -> Result<url::Url> {
 /// origin. Fails with NeedsTrust, HttpFallbackNeeded or PaperlessError.
 pub async fn connect(address: &str, creds: &Credentials, pins: &HashMap<String, String>) -> Result<Connected> {
     let base = normalise_address(address).ok_or_else(|| PaperlessError::new(Kind::Unreachable))?;
+    // A new server over plain HTTP only on your own network or VPN.
+    if crate::nethost::public_plain_http(&base) {
+        return Err(crate::ui::util::Message(crate::i18n::t(crate::nethost::REFUSED).to_string()).into());
+    }
     let api = probe(&base, pins, !has_explicit_scheme(address)).await?;
     let token = match creds {
         Credentials::Token(t) => t.trim().trim_start_matches("Token ").trim().to_string(),
@@ -108,6 +112,9 @@ pub async fn connect(address: &str, creds: &Credentials, pins: &HashMap<String, 
 /// Returns the normalised address.
 pub async fn verify_alternate(address: &str, token: &str, pins: &HashMap<String, String>, expected: &Connected) -> Result<String> {
     let base = normalise_address(address).ok_or_else(|| PaperlessError::new(Kind::Unreachable))?;
+    if crate::nethost::public_plain_http(&base) {
+        return Err(crate::ui::util::Message(crate::i18n::t(crate::nethost::REFUSED).to_string()).into());
+    }
     let api = probe(&base, pins, false).await?;
     let other = who_am_i(&api, token, pins).await?;
     // Same user on a server of the same version: close enough to be sure it's the same Paperless.
@@ -143,8 +150,10 @@ async fn probe(base: &str, pins: &HashMap<String, String>, allow_http_fallback: 
                     }
                     return Err(PaperlessError::new(Kind::Tls).into());
                 }
-                if allow_http_fallback && current == base && base.starts_with("https://") {
-                    return Err(HttpFallbackNeeded { http_url: format!("http://{}", base.trim_start_matches("https://")) }.into());
+                // Plain HTTP is only offered for an address on your own network or VPN.
+                let http_url = format!("http://{}", base.trim_start_matches("https://"));
+                if allow_http_fallback && current == base && base.starts_with("https://") && !crate::nethost::public_plain_http(&http_url) {
+                    return Err(HttpFallbackNeeded { http_url }.into());
                 }
                 return Err(PaperlessError::new(Kind::Unreachable).into());
             }

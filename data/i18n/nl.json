@@ -667,5 +667,6 @@
 "{n} uploading": "{n} bezig met uploaden",
 "{n} uploads failed": "{n} uploads mislukt",
 "{title}: {from} → {to}": "{title}: {from} → {to}",
-"“{title}” left the inbox": "“{title}” is uit de inbox"
+"“{title}” left the inbox": "“{title}” is uit de inbox",
+"Plain HTTP is only allowed for addresses on your own network or VPN. Use https:// for this server.": "Gewone HTTP is alleen toegestaan voor adressen op je eigen netwerk of VPN. Gebruik https:// voor deze server."
 }
