@@ -4,6 +4,10 @@ What changed in each release of PaperCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.PaperCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.12 (2026-12-22)
+
+PaperCtrl opens with about half the processor work: a document thumbnail is now loaded when its row comes near the screen instead of all of them at once.
+
 ## v1.0.11 (2026-12-22)
 
 The Inbox now says when your Paperless server cannot be reached and offers Retry, instead of staying empty. Tapping the tab you are already on scrolls its list back to the top. Messages at the bottom wrap, and no longer cover the Add button on the Organise lists.
