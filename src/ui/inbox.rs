@@ -204,11 +204,31 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
     model.connect(move || f2());
 
     // Load once the inbox tags are known.
-    let start = {
-        let (model, md, md_loaded, fill) = (model.clone(), md.clone(), md_loaded.clone(), fill.clone());
-        move || {
+    let start_cell: Rc<std::cell::RefCell<Option<Rc<dyn Fn()>>>> = Rc::new(std::cell::RefCell::new(None));
+    let start: Rc<dyn Fn()> = {
+        let (model, md, md_loaded, fill, stack, start_cell) = (model.clone(), md.clone(), md_loaded.clone(), fill.clone(), stack.clone(), start_cell.clone());
+        Rc::new(move || {
             let (model, md, md_loaded, fill) = (model.clone(), md.clone(), md_loaded.clone(), fill.clone());
-            doclist::metadata(false, move |m| {
+            // The server can't be reached and its tags aren't known yet: say so, with Retry, instead
+            // of an empty page that waits for ever.
+            let failed = {
+                let (stack, start_cell) = (stack.clone(), start_cell.clone());
+                move |why: String| {
+                    if let Some(c) = stack.child_by_name("empty") {
+                        stack.remove(&c);
+                    }
+                    let again = start_cell.clone();
+                    let retry = move || {
+                        let f = again.borrow().clone();
+                        if let Some(f) = f {
+                            f();
+                        }
+                    };
+                    stack.add_named(&widgets::empty_with_button("network-offline-symbolic", t("Couldn't load this"), Some(why.as_str()), t("Retry"), retry), Some("empty"));
+                    stack.set_visible_child_name("empty");
+                }
+            };
+            doclist::metadata_or(move |m| {
                 let inbox = m.inbox_tags();
                 md.replace(m);
                 md_loaded.set(true);
@@ -225,9 +245,10 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
                 } else {
                     fill();
                 }
-            });
-        }
+            }, failed);
+        })
     };
+    start_cell.replace(Some(start.clone()));
     start();
     let m2 = model.clone();
     widgets::on_near_end(&sc, move || m2.load_more());

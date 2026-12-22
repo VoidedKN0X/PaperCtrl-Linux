@@ -60,6 +60,14 @@ pub fn open_target(win: &Window, target: &str) {
         }
         "you" => you::open(win),
         "servers" => you::servers_screen(win),
+        #[cfg(feature = "testhooks")]
+        "toast" => win.toast("A message that is long enough to wrap over two lines"),
+        #[cfg(feature = "testhooks")]
+        "toast-fab" => {
+            organise::open_test(win, "tags");
+            let w = win.clone();
+            gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(4500), move || w.toast("A message that is long enough to wrap over two lines"));
+        }
         "settings" => settings::open(win),
         "add-server" => setup::open(win),
         "app-lock" => lock::pin_request(win, lock::Request::Enable, || {}),

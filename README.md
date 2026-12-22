@@ -97,7 +97,7 @@ On the phone (postmarketOS / Alpine edge, aarch64):
 
 ```sh
 sudo apk add gtk4.0 libadwaita gnome-keyring poppler-glib gst-plugins-good gst-plugins-bad gst-plugin-pipewire
-tar xzf PaperCtrl-Linux-1.0.0-aarch64-alpine.tar.gz && cd PaperCtrl-Linux-1.0.0-aarch64-alpine
+tar xzf PaperCtrl-Linux-<version>-aarch64-alpine.tar.gz && cd PaperCtrl-Linux-<version>-aarch64-alpine
 sh install.sh
 ```
 

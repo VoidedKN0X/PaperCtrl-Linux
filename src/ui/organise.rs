@@ -358,6 +358,8 @@ fn object_list(win: &Window, kind: Kind) {
         let add = gtk::Button::builder().icon_name("list-add-symbolic").tooltip_text(t("Add")).css_classes(["fab", "suggested-action"]).halign(gtk::Align::End).valign(gtk::Align::End).margin_end(18).margin_bottom(18).build();
         let (w, l) = (win.clone(), load.clone());
         add.connect_clicked(move |_| edit_sheet(&w, kind, None, l.clone()));
+        add.connect_map(|_| crate::ui::window::fab_shown(true));
+        add.connect_unmap(|_| crate::ui::window::fab_shown(false));
         overlay.add_overlay(&add);
     }
     win.push(&page);

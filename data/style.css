@@ -158,3 +158,5 @@ progressbar.shutter-ring progress { min-height: 4px; border-radius: 2px; backgro
 .lock-brand { font-size: 9.75pt; font-weight: 600; color: var(--ctrl-muted); }
 /* Toasts over the floating tab bar's height while the tabs show. */
 toastoverlay.above-bar > toast { margin-bottom: 76px; }
+/* ... and above a floating Add button on a page without the bar (18 px + 56 px button). */
+toastoverlay.above-fab > toast { margin-bottom: 86px; }

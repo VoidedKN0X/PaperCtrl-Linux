@@ -118,15 +118,22 @@ impl Window {
     /// the bottom bar).
     fn show_toast(&self, toast: adw::Toast) {
         let tabs = self.0.nav.visible_page().and_then(|p| p.tag()).is_some_and(|t| t == "home");
-        if tabs {
-            self.0.toasts.add_css_class("above-bar");
-        } else {
-            self.0.toasts.remove_css_class("above-bar");
+        // On a page with a floating Add button the message goes above that button, not over it.
+        let fab = !tabs && FAB_SHOWN.with(|f| f.get());
+        for (class, on) in [("above-bar", tabs), ("above-fab", fab)] {
+            if on {
+                self.0.toasts.add_css_class(class);
+            } else {
+                self.0.toasts.remove_css_class(class);
+            }
         }
         self.0.toasts.add_toast(toast);
     }
     pub fn toast(&self, t: &str) {
-        let toast = adw::Toast::new(&gtk::glib::markup_escape_text(t));
+        // A long text wraps instead of being cut off at the edge of the message.
+        let toast = adw::Toast::new("");
+        let label = gtk::Label::builder().label(t).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(34).justify(gtk::Justification::Center).build();
+        toast.set_custom_title(Some(&label));
         toast.set_timeout(4);
         self.show_toast(toast);
     }
@@ -221,4 +228,14 @@ impl Window {
             crate::ui::share::open(self, files);
         }
     }
+}
+
+thread_local! {
+    /// A floating Add button is on screen.
+    static FAB_SHOWN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// A floating Add button came on screen or left it (messages keep clear of it).
+pub fn fab_shown(on: bool) {
+    FAB_SHOWN.with(|f| f.set(on));
 }

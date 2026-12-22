@@ -42,6 +42,23 @@ pub fn metadata(force: bool, on: impl Fn(Rc<Metadata>) + 'static) {
     });
 }
 
+/// Like [metadata] without a forced reload, and `failed` hears why when nothing is cached and the
+/// server can't be asked (a screen that needs the tags first can then say so instead of waiting).
+pub fn metadata_or(on: impl Fn(Rc<Metadata>) + 'static, failed: impl Fn(String) + 'static) {
+    let Some(s) = servers::active() else { return };
+    if let Some(m) = crate::data::metadata::cached(&s.server.id) {
+        on(Rc::new((*m).clone()));
+        return;
+    }
+    rt::spawn_local(async move {
+        let c = s.client.clone();
+        match rt::run(async move { crate::data::metadata::load(&c, false).await }).await {
+            Ok(m) => on(Rc::new((*m).clone())),
+            Err(e) => failed(crate::api::humanize(&e)),
+        }
+    });
+}
+
 // ---------------------------------------------------------------- the paged list
 
 #[derive(Default)]
