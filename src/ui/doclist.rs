@@ -329,7 +329,10 @@ pub fn thumbnail(doc: &Document, width: i32, height: i32) -> gtk::Widget {
     }
     let id = doc.id;
     let weak = pic.downgrade();
-    rt::spawn_local(async move {
+    // Only once the row is on screen or within a screen of it: every picture is a download and a
+    // decode (the system's image loader starts a helper process for each), and most rows of a long
+    // list are never scrolled to.
+    crate::ui::widgets::when_near_view(&o, move || rt::spawn_local(async move {
         // A few at a time (a long list asks for each), and none for rows that are gone meanwhile.
         static GATE: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(6);
         let _turn = GATE.acquire().await;
@@ -359,7 +362,7 @@ pub fn thumbnail(doc: &Document, width: i32, height: i32) -> gtk::Widget {
         if let Some(p) = weak.upgrade() {
             p.set_paintable(Some(&tex));
         }
-    });
+    }));
     o.upcast()
 }
 

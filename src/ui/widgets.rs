@@ -742,3 +742,64 @@ pub fn set_label(b: &gtk::Button, label: &str) {
         l.set_label(label);
     }
 }
+
+/// Runs `f` once, when `w` first comes on screen or within a screen's height of it in the list it
+/// scrolls in (at once when it is in no scrolling list). A row far down a long list, or on a tab
+/// that is never opened, never runs it.
+pub fn when_near_view(w: &impl IsA<gtk::Widget>, f: impl FnOnce() + 'static) {
+    let w: gtk::Widget = w.clone().upcast();
+    let f: Rc<RefCell<Option<Box<dyn FnOnce()>>>> = Rc::new(RefCell::new(Some(Box::new(f))));
+    let watch: Rc<RefCell<Option<(gtk::Adjustment, Vec<gtk::glib::SignalHandlerId>)>>> = Rc::default();
+    let weak = w.downgrade();
+    let check: Rc<dyn Fn()> = {
+        let (f, watch) = (f.clone(), watch.clone());
+        Rc::new(move || {
+            let Some(w) = weak.upgrade() else { return };
+            if f.borrow().is_none() || !w.is_mapped() {
+                return;
+            }
+            let near = match w.ancestor(gtk::ScrolledWindow::static_type()) {
+                Some(sw) => match w.compute_bounds(&sw) {
+                    Some(b) => {
+                        let h = sw.height() as f32;
+                        b.height() > 0.0 && b.y() < 2.0 * h && b.y() + b.height() > -h
+                    }
+                    None => false,
+                },
+                None => true,
+            };
+            if near {
+                if let Some((adj, ids)) = watch.borrow_mut().take() {
+                    for id in ids {
+                        adj.disconnect(id);
+                    }
+                }
+                let run = f.borrow_mut().take();
+                if let Some(run) = run {
+                    run();
+                }
+            }
+        })
+    };
+    let on_map = {
+        let (check, watch) = (check.clone(), watch.clone());
+        move |w: &gtk::Widget| {
+            if watch.borrow().is_none() {
+                if let Some(sw) = w.ancestor(gtk::ScrolledWindow::static_type()).and_then(|s| s.downcast::<gtk::ScrolledWindow>().ok()) {
+                    let adj = sw.vadjustment();
+                    let (c1, c2) = (check.clone(), check.clone());
+                    let ids = vec![adj.connect_value_changed(move |_| c1()), adj.connect_changed(move |_| c2())];
+                    watch.replace(Some((adj, ids)));
+                }
+            }
+            // After this round of layout, when the row has its place.
+            let (c, c2) = (check.clone(), check.clone());
+            gtk::glib::idle_add_local_once(move || c());
+            gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(150), move || c2());
+        }
+    };
+    if w.is_mapped() {
+        on_map(&w);
+    }
+    w.connect_map(on_map);
+}
