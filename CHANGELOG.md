@@ -4,6 +4,10 @@ What changed in each release of PaperCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.PaperCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.11 (2026-12-22)
+
+The Inbox now says when your Paperless server cannot be reached and offers Retry, instead of staying empty. Tapping the tab you are already on scrolls its list back to the top. Messages at the bottom wrap, and no longer cover the Add button on the Organise lists.
+
 ## v1.0.10 (2026-12-16)
 
 App lock hardening: the lock survives a deleted lock file, "Forgot PIN?" asks for the phone password, and the app locks when the screen locks. Plain HTTP is only accepted for new servers on your own network.
