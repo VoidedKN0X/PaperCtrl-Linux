@@ -4,6 +4,10 @@ What changed in each release of PaperCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.PaperCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.13 (2026-12-22)
+
+scan archive serial number labels with a Data Matrix code, not only QR codes.
+
 ## v1.0.12 (2026-12-22)
 
 PaperCtrl opens with about half the processor work: a document thumbnail is now loaded when its row comes near the screen instead of all of them at once.
