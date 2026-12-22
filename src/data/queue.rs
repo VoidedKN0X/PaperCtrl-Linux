@@ -290,7 +290,7 @@ pub fn set_aside() -> bool {
 /// Moves `file` into the queue and starts uploading it as soon as the server can be reached.
 pub fn enqueue(server_id: &str, file: &std::path::Path, file_name: &str, mime: &str, meta: UploadMeta) -> anyhow::Result<Item> {
     if unreadable() {
-        anyhow::bail!("the upload queue can't be opened");
+        anyhow::bail!(crate::i18n::t("the upload queue can't be opened"));
     }
     let id = uuid::Uuid::new_v4().to_string();
     let target = payload(&id);

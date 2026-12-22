@@ -668,5 +668,6 @@
 "{n} uploads failed": "{n} Uploads fehlgeschlagen",
 "{title}: {from} → {to}": "{title}: {from} → {to}",
 "“{title}” left the inbox": "„{title}“ hat den Posteingang verlassen",
-"Plain HTTP is only allowed for addresses on your own network or VPN. Use https:// for this server.": "Unverschlüsseltes HTTP ist nur für Adressen in deinem eigenen Netzwerk oder VPN erlaubt. Verwende https:// für diesen Server."
+"Plain HTTP is only allowed for addresses on your own network or VPN. Use https:// for this server.": "Unverschlüsseltes HTTP ist nur für Adressen in deinem eigenen Netzwerk oder VPN erlaubt. Verwende https:// für diesen Server.",
+"the upload queue can't be opened": "die Upload-Warteschlange kann nicht geöffnet werden"
 }
