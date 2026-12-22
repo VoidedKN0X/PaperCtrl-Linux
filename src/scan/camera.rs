@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The phone's camera through GStreamer (PipeWire's libcamera nodes on postmarketOS): live frames for
-//! the preview and page detection, the latest full frame for a capture, and barcodes through zbar for
-//! ASN labels. The flashlight is the phone's LED in /sys/class/leds.
+//! the preview and page detection, the latest full frame for a capture, and barcodes through zbar and
+//! datamatrix.rs for ASN labels. The flashlight is the phone's LED in /sys/class/leds.
 
 use std::sync::{Arc, Mutex};
 
@@ -72,7 +72,17 @@ pub fn start(width: i32, height: i32, detect: bool, barcodes: bool, on_frame: im
                 std::thread::sleep(std::time::Duration::from_millis(150));
             }
         });
-        let _ = barcodes;
+        if barcodes {
+            let look = crate::scan::datamatrix::watch(move |s| on_barcode(s));
+            let weak = Arc::downgrade(&latest);
+            std::thread::spawn(move || {
+                while let Some(img) = weak.upgrade().and_then(|l| l.lock().ok().and_then(|l| l.clone())) {
+                    if look.send(img).is_err() {
+                        return;
+                    }
+                }
+            });
+        }
         return Some(Camera { pipeline, latest });
     }
     for sized in [true, false] {
@@ -100,6 +110,11 @@ pub fn start(width: i32, height: i32, detect: bool, barcodes: bool, on_frame: im
         let latest: Arc<Mutex<Option<Arc<Rgba>>>> = Arc::new(Mutex::new(None));
         let l2 = latest.clone();
         let on_frame = on_frame.clone();
+        // Codes zbar doesn't know, on a thread that ends with this sink.
+        let look = barcodes.then(|| {
+            let on_barcode = on_barcode.clone();
+            crate::scan::datamatrix::watch(move |s| on_barcode(s))
+        });
         let frame_no = Arc::new(std::sync::atomic::AtomicU64::new(0));
         sink.set_callbacks(
             gst_app::AppSinkCallbacks::builder()
@@ -141,6 +156,9 @@ pub fn start(width: i32, height: i32, detect: bool, barcodes: bool, on_frame: im
                         }
                     }
                     let _ = n;
+                    if let Some(l) = &look {
+                        let _ = l.try_send(img.clone());
+                    }
                     let corners = if detect { engine::detect_rgba(&img) } else { None };
                     // A small copy for the screen; the full frame stays in `latest` for a capture.
                     let shown = engine::scale_rgba(&img, 960);

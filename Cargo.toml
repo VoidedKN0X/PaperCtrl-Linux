@@ -34,6 +34,8 @@ pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
 hex = "0.4"
 aes-gcm = "0.10"
 oo7 = { version = "0.7", default-features = false, features = ["tokio", "native_crypto"] }
+# Data Matrix labels (zbar has no reader for them); only that reader is compiled in.
+rxing = { version = "0.9", default-features = false, features = ["decoders", "datamatrix", "encoding_rs"] }
 gst = { package = "gstreamer", version = "0.25", features = ["v1_24"] }
 gst-app = { package = "gstreamer-app", version = "0.25", features = ["v1_24"] }
 tracing = "0.1"
@@ -41,6 +43,9 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 [build-dependencies]
 glib-build-tools = "0.22"
+
+[dev-dependencies]
+rxing = { version = "0.9", default-features = false, features = ["encoders", "decoders", "datamatrix", "encoding_rs"] }
 
 [profile.release]
 # Small without losing anything: optimise for size, whole-program LTO, no unwinding tables.

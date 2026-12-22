@@ -23,7 +23,8 @@ with the Paperless-ngx project.
   detection, straightening and filters are PaperCtrl's own on-device code (no OpenCV, no ML), the same
   algorithms as the Android app. The flashlight works where the phone's LED is available
 - **Details before uploading**: title, date, correspondent, document type, storage path, tags and
-  archive serial number (ASN), with the next free ASN or an ASN label read by the camera (barcode or QR)
+  archive serial number (ASN), with the next free ASN or an ASN label read by the camera (barcode, QR or
+  Data Matrix)
 - **Upload queue** that works offline and uploads when your server is reachable, follows Paperless'
   processing and tells you when a document was added or why it wasn't
 - **Open with PaperCtrl** (the Linux side of "Share to PaperCtrl", once switched on in Settings) from the file manager or any app for
@@ -143,8 +144,8 @@ server instead of through the ntfy app (PaperCtrl subscribes to its own topic in
 launcher shortcuts are the actions of the app's menu entry, and background work runs in PaperCtrl's own
 process, which keeps running with the window closed and starts at login while uploads wait, the inbox
 reminder or push is on. Fingerprint unlock uses fprintd, and resetting a forgotten PIN asks for the
-fingerprint when one is enrolled (Phosh has no screen-lock prompt for apps). The ASN reader uses zbar,
-which reads QR codes and the common 1D barcodes but not Data Matrix labels. **Colour from wallpaper**:
+fingerprint when one is enrolled (Phosh has no screen-lock prompt for apps). The ASN reader uses zbar
+for QR codes and the common 1D barcodes, and rxing (a port of ZXing) for Data Matrix labels. **Colour from wallpaper**:
 Phosh offers apps no wallpaper colours (Material You), so PaperCtrl works its tones out from the accent
 colour chosen in the phone's settings (libadwaita's system accent) the same way Android does from its own
 colour. **The app icon** is the Android one on its dark tile: a desktop icon can't switch between the
