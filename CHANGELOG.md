@@ -4,6 +4,10 @@ What changed in each release of PaperCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.PaperCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.14 (2026-12-23)
+
+"Forgot PIN?" now asks twice, removes the servers, the upload queue and the saved lists first and takes the lock off last. If the app is stopped halfway, the reset is finished at the next start, before anything is shown. The sign-in page and the filters no longer run off the screen with large text.
+
 ## v1.0.13 (2026-12-22)
 
 scan archive serial number labels with a Data Matrix code, not only QR codes.
