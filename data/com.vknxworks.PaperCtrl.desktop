@@ -2,7 +2,13 @@
 Type=Application
 Name=PaperCtrl
 GenericName=Document scanner
+GenericName[nl]=Documentscanner
+GenericName[fr]=Scanner de documents
+GenericName[de]=Dokumentenscanner
 Comment=Scan paper into Paperless-ngx and browse your documents
+Comment[nl]=Scan papier naar Paperless-ngx en blader door je documenten
+Comment[fr]=Numérisez vos papiers dans Paperless-ngx et parcourez vos documents
+Comment[de]=Scanne Papier in Paperless-ngx und blättere durch deine Dokumente
 Exec=paperctrl %U
 Icon=com.vknxworks.PaperCtrl
 Terminal=false
