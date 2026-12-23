@@ -4,6 +4,10 @@ What changed in each release of PaperCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.PaperCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.16 (2026-12-23)
+
+The 9:00 inbox reminder is no longer lost when NtfyCtrl (1.0.9 or older) wakes PaperCtrl just before nine.
+
 ## v1.0.15 (2026-12-23)
 
 When you split or rearrange a document's pages, the tools' names are now under their icons, so at large text they are no longer cut to dots. The tick box in the split dialog goes on in a second line instead of making the dialog wider than the screen.
