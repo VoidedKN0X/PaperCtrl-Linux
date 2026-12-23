@@ -139,6 +139,8 @@ textview.ctrl-text text { background: transparent; }
 .page-thumb.selected { border: 2px solid var(--ctrl-accent-text); }
 .page-thumb.lifted, .page-card.lifted { border: 2px solid var(--accent-bg-color); box-shadow: 0 6px 18px alpha(black, 0.35); }
 .page-tool { padding: 4px 10px; }
+.page-tool.tight { padding: 4px 2px; }
+.page-tool-name { font-size: 0.8em; }
 /* scanner (dark in both themes) */
 .scanner-page, .scanner { background: black; color: #F4F5F7; }
 .round-tool { min-width: 48px; min-height: 48px; border-radius: 999px; background: alpha(#111215, 0.82); color: #F4F5F7; border: 1px solid #1F2025; }

@@ -120,11 +120,11 @@ fn build(win: &Window, model: &Rc<Model>, outer: &gtk::Stack, reset: &gtk::Butto
     let grid = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).homogeneous(true).min_children_per_line(2).max_children_per_line(8).column_spacing(12).row_spacing(14).margin_start(20).margin_end(20).margin_top(12).margin_bottom(12).valign(gtk::Align::Start).build();
     let sc = gtk::ScrolledWindow::builder().child(&grid).vexpand(true).hscrollbar_policy(gtk::PolicyType::Never).build();
     root.append(&sc);
-    let tools = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+    let tools = gtk::Box::new(gtk::Orientation::Horizontal, 2);
     tools.set_margin_start(8);
     tools.set_margin_end(8);
     tools.set_margin_top(4);
-    root.append(&gtk::ScrolledWindow::builder().vscrollbar_policy(gtk::PolicyType::Never).child(&tools).build());
+    root.append(&tools);
     let bottom = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     bottom.set_margin_start(20);
     bottom.set_margin_end(20);
@@ -217,8 +217,13 @@ fn build(win: &Window, model: &Rc<Model>, outer: &gtk::Stack, reset: &gtk::Butto
             widgets::clear_box(&tools);
             tools.set_visible(!s.selected.is_empty());
             let tool = |icon: &str, label: &str, danger: bool, f: Box<dyn Fn()>| {
-                let b = gtk::Button::builder().css_classes(["flat", "page-tool"]).tooltip_text(label).build();
-                b.set_child(Some(&adw::ButtonContent::builder().can_shrink(true).icon_name(icon).label(label).build()));
+                let b = gtk::Button::builder().css_classes(["flat", "page-tool", "tight"]).tooltip_text(label).build();
+                // The name under the icon, on two lines when needed: beside it there's no room for five.
+                let c = gtk::Box::new(gtk::Orientation::Vertical, 2);
+                c.append(&gtk::Image::from_icon_name(icon));
+                c.append(&gtk::Label::builder().label(label).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).justify(gtk::Justification::Center).css_classes(["page-tool-name"]).build());
+                b.set_child(Some(&c));
+                b.set_hexpand(true);
                 if danger {
                     b.add_css_class("error-text");
                 }
@@ -278,15 +283,7 @@ fn build(win: &Window, model: &Rc<Model>, outer: &gtk::Stack, reset: &gtk::Butto
                     again();
                 }));
             }
-            let done = gtk::Button::builder().label(t("Done")).css_classes(["flat"]).build();
-            {
-                let (st, again) = (st.clone(), again.clone());
-                done.connect_clicked(move |_| {
-                    st.borrow_mut().selected.clear();
-                    again();
-                });
-            }
-            tools.append(&done);
+            tool("object-select-symbolic", t("Done"), false, mutate(Rc::new(|s: &mut State| s.selected.clear())));
             let mut c = p("{n} page", "{n} pages", s.pages.len() as i64, &[]);
             if outputs > 1 {
                 c = format!("{c} · {}", p("{n} document", "{n} documents", outputs as i64, &[]));
