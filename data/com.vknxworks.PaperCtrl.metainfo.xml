@@ -61,6 +61,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.15" date="2026-12-23">
+      <description>
+        <p>When you split or rearrange a document's pages, the tools' names are now under their icons, so at large text they are no longer cut to dots. The tick box in the split dialog goes on in a second line instead of making the dialog wider than the screen.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/PaperCtrl-Linux/releases/tag/v1.0.15</url>
+    </release>
     <release version="1.0.14" date="2026-12-23">
       <description>
         <p>"Forgot PIN?" now asks twice, removes the servers, the upload queue and the saved lists first and takes the lock off last. If the app is stopped halfway, the reset is finished at the next start, before anything is shown. The sign-in page and the filters no longer run off the screen with large text.</p>
