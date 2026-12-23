@@ -391,6 +391,7 @@ fn build(win: &Window, model: &Rc<Model>, outer: &gtk::Stack, reset: &gtk::Butto
                 }),
             );
             let del = gtk::CheckButton::builder().label(t("Delete the original afterwards")).build();
+            crate::ui::widgets::wrap_check(&del);
             if outputs > 1 {
                 d.set_extra_child(Some(&del));
             }
