@@ -501,7 +501,7 @@
 "Text": "Text",
 "That authentication code wasn't right. Codes change every 30 seconds; try the current one.": "Dieser Authentifizierungscode war nicht richtig. Codes ändern sich alle 30 Sekunden; versuch den aktuellen.",
 "The PDF's password": "Passwort des PDFs",
-"The PIN can't be recovered, because it encrypts your server logins. PaperCtrl will remove every server from this phone, with its queued uploads and cached data. Everything on your Paperless server stays.": "Die PIN kann nicht wiederhergestellt werden, weil sie deine Serveranmeldungen verschlüsselt. PaperCtrl entfernt jeden Server von diesem Handy, samt wartenden Uploads und zwischengespeicherten Daten. Auf deinem Paperless-Server bleibt alles erhalten.",
+"The PIN can't be recovered, because it encrypts your server logins. PaperCtrl will remove every server from this phone, with its queued uploads, a scan you haven't finished and cached data. Everything on your Paperless server stays.": "Die PIN kann nicht wiederhergestellt werden, weil sie deine Serveranmeldungen verschlüsselt. PaperCtrl entfernt jeden Server von diesem Handy, samt wartenden Uploads, einem unfertigen Scan und zwischengespeicherten Daten. Auf deinem Paperless-Server bleibt alles erhalten.",
 "The PINs didn't match. Start again.": "Die PINs stimmen nicht überein. Fang noch einmal an.",
 "The address forwards to a sign-in page on {host} instead of to Paperless. If your reverse proxy protects Paperless with a login (Authelia, Authentik…), let the /api/ path through without it, or use the home-network address.": "Die Adresse leitet zu einer Anmeldeseite auf {host} weiter statt zu Paperless. Wenn dein Reverse Proxy Paperless mit einer Anmeldung schützt (Authelia, Authentik…), lass den Pfad /api/ ohne sie durch oder verwende die Heimnetzadresse.",
 "The certificate has changed": "Das Zertifikat hat sich geändert",
@@ -669,5 +669,12 @@
 "{title}: {from} → {to}": "{title}: {from} → {to}",
 "“{title}” left the inbox": "„{title}“ hat den Posteingang verlassen",
 "Plain HTTP is only allowed for addresses on your own network or VPN. Use https:// for this server.": "Unverschlüsseltes HTTP ist nur für Adressen in deinem eigenen Netzwerk oder VPN erlaubt. Verwende https:// für diesen Server.",
-"the upload queue can't be opened": "die Upload-Warteschlange kann nicht geöffnet werden"
+"the upload queue can't be opened": "die Upload-Warteschlange kann nicht geöffnet werden",
+"Google-free · Telemetry-free · arm64": "Google-frei · Ohne Telemetrie · arm64",
+"Continue": "Weiter",
+"Delete and reset?": "Löschen und zurücksetzen?",
+"This can't be undone. Your phone may ask for its password first.": "Das lässt sich nicht rückgängig machen. Dein Handy fragt vielleicht zuerst nach seinem Passwort.",
+"Delete and reset": "Zurücksetzen",
+"Not everything could be deleted, so the app lock stays on. Try again.": "Es konnte nicht alles gelöscht werden, daher bleibt die App-Sperre an. Versuche es noch einmal.",
+"Something went wrong": "Etwas ist schiefgelaufen"
 }

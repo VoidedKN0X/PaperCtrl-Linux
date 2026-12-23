@@ -23,5 +23,12 @@
 "{n}": "{n}",
 "{n} h ago": "vor {n} Std.",
 "{n} min ago": "vor {n} Min.",
-"Plain HTTP is only allowed for addresses on your own network or VPN. Use https:// for this server.": "Unverschlüsseltes HTTP ist nur für Adressen in deinem eigenen Netzwerk oder VPN erlaubt. Verwende https:// für diesen Server."
+"Plain HTTP is only allowed for addresses on your own network or VPN. Use https:// for this server.": "Unverschlüsseltes HTTP ist nur für Adressen in deinem eigenen Netzwerk oder VPN erlaubt. Verwende https:// für diesen Server.",
+"Google-free · Telemetry-free · arm64": "Google-frei · Ohne Telemetrie · arm64",
+"Continue": "Weiter",
+"Delete and reset?": "Löschen und zurücksetzen?",
+"This can't be undone. Your phone may ask for its password first.": "Das lässt sich nicht rückgängig machen. Dein Handy fragt vielleicht zuerst nach seinem Passwort.",
+"Delete and reset": "Zurücksetzen",
+"Not everything could be deleted, so the app lock stays on. Try again.": "Es konnte nicht alles gelöscht werden, daher bleibt die App-Sperre an. Versuche es noch einmal.",
+"Something went wrong": "Etwas ist schiefgelaufen"
 }

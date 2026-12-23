@@ -501,7 +501,7 @@
 "Text": "Tekst",
 "That authentication code wasn't right. Codes change every 30 seconds; try the current one.": "Die verificatiecode klopte niet. Codes veranderen elke 30 seconden; probeer de huidige.",
 "The PDF's password": "Het wachtwoord van de pdf",
-"The PIN can't be recovered, because it encrypts your server logins. PaperCtrl will remove every server from this phone, with its queued uploads and cached data. Everything on your Paperless server stays.": "De pincode kan niet hersteld worden, omdat ze je serverlogins versleutelt. PaperCtrl verwijdert elke server van deze telefoon, samen met de uploads in de wachtrij en de bewaarde gegevens. Alles op je Paperless-server blijft staan.",
+"The PIN can't be recovered, because it encrypts your server logins. PaperCtrl will remove every server from this phone, with its queued uploads, a scan you haven't finished and cached data. Everything on your Paperless server stays.": "De pincode kan niet hersteld worden, omdat ze je serverlogins versleutelt. PaperCtrl verwijdert elke server van deze telefoon, samen met de uploads in de wachtrij, een onafgewerkte scan en de bewaarde gegevens. Alles op je Paperless-server blijft staan.",
 "The PINs didn't match. Start again.": "De pincodes kwamen niet overeen. Begin opnieuw.",
 "The address forwards to a sign-in page on {host} instead of to Paperless. If your reverse proxy protects Paperless with a login (Authelia, Authentik…), let the /api/ path through without it, or use the home-network address.": "Het adres stuurt door naar een aanmeldpagina op {host} in plaats van naar Paperless. Als je reverse proxy Paperless met een login beschermt (Authelia, Authentik…), laat het pad /api/ dan door zonder login, of gebruik het thuisnetwerkadres.",
 "The certificate has changed": "Het certificaat is gewijzigd",
@@ -669,5 +669,12 @@
 "{title}: {from} → {to}": "{title}: {from} → {to}",
 "“{title}” left the inbox": "“{title}” is uit de inbox",
 "Plain HTTP is only allowed for addresses on your own network or VPN. Use https:// for this server.": "Gewone HTTP is alleen toegestaan voor adressen op je eigen netwerk of VPN. Gebruik https:// voor deze server.",
-"the upload queue can't be opened": "de uploadwachtrij kan niet geopend worden"
+"the upload queue can't be opened": "de uploadwachtrij kan niet geopend worden",
+"Google-free · Telemetry-free · arm64": "Google-vrij · Zonder telemetrie · arm64",
+"Continue": "Doorgaan",
+"Delete and reset?": "Wissen en resetten?",
+"This can't be undone. Your phone may ask for its password first.": "Dit kan niet ongedaan gemaakt worden. Je telefoon vraagt misschien eerst om zijn wachtwoord.",
+"Delete and reset": "Wissen en resetten",
+"Not everything could be deleted, so the app lock stays on. Try again.": "Niet alles kon gewist worden, dus blijft de app-vergrendeling aan. Probeer opnieuw.",
+"Something went wrong": "Er ging iets mis"
 }

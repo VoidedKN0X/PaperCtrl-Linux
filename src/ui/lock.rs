@@ -80,6 +80,7 @@ pub fn lock_now() {
 }
 
 fn unlocked(win: &Window) {
+    crate::data::reset::cancel();
     // Finishes sealing if PaperCtrl stopped right after the lock was turned on.
     let _ = servers::seal_tokens();
     servers::reset_session();
@@ -106,12 +107,14 @@ fn pad(title: &str) -> Rc<Pad> {
     root.set_valign(gtk::Align::Center);
     root.set_halign(gtk::Align::Center);
     root.set_margin_top(24);
+    root.set_margin_start(20);
+    root.set_margin_end(20);
     root.set_margin_bottom(24);
     let badge = gtk::Image::builder().icon_name("system-lock-screen-symbolic").pixel_size(30).css_classes(["hero"]).halign(gtk::Align::Center).build();
     badge.set_size_request(72, 72);
     root.append(&badge);
     root.append(&gtk::Label::builder().label("VKNXWORKS · CTRL").css_classes(["lock-brand"]).build());
-    root.append(&gtk::Label::builder().label(title).css_classes(["title-1"]).build());
+    root.append(&gtk::Label::builder().label(title).css_classes(["title-1"]).wrap(true).justify(gtk::Justification::Center).build());
     let message = gtk::Label::builder().wrap(true).justify(gtk::Justification::Center).max_width_chars(30).css_classes(["dim-label"]).build();
     root.append(&message);
     let dots = gtk::Box::builder().spacing(10).halign(gtk::Align::Center).margin_top(6).margin_bottom(6).build();
@@ -275,6 +278,9 @@ pub fn lock_screen(win: &Window) {
         if lock::biometric_enabled() && lock::pin_required() { t("Enter your PIN. It's needed after a restart and every 72 hours.").into() } else { t("Enter your PIN").into() }
     });
     p.set_message(&normal(), false);
+    if crate::data::reset::failed() {
+        p.set_message(t("Not everything could be deleted, so the app lock stays on. Try again."), true);
+    }
     p.show_dots(lock::pin_length());
     let checking = Rc::new(Cell::new(false));
     let submit: Rc<dyn Fn()> = {
@@ -379,32 +385,26 @@ fn forgot_pin(win: &Window, p: &Rc<Pad>) {
     crate::ui::widgets::confirm(
         win,
         t("Forgot your PIN?"),
-        Some(&format!("{}\n\n{}", t("The PIN can't be recovered, because it encrypts your server logins. PaperCtrl will remove every server from this phone, with its queued uploads and cached data. Everything on your Paperless server stays."), t("Your phone's screen lock is asked for first, so only you can reset it."))),
-        t("Remove servers and reset"),
+        Some(&format!("{}\n\n{}", t("The PIN can't be recovered, because it encrypts your server logins. PaperCtrl will remove every server from this phone, with its queued uploads, a scan you haven't finished and cached data. Everything on your Paperless server stays."), t("Your phone's screen lock is asked for first, so only you can reset it."))),
+        t("Continue"),
         true,
         move || {
-            let (win, p) = (win2.clone(), p.clone());
-            rt::spawn_local(async move {
-                // Only the phone's owner may reset it: the phone's own password, through its polkit prompt.
-                if !crate::data::guard::phone_password().await {
-                    p.set_message(t("Couldn't show the screen lock prompt"), true);
-                    return;
-                }
-                forget_everything();
-                SHOWN.with(|s| s.set(false));
-                win.nav().pop_to_tag("home");
+            let p = p.clone();
+            crate::ui::widgets::confirm(&win2, t("Delete and reset?"), Some(t("This can't be undone. Your phone may ask for its password first.")), t("Delete and reset"), true, move || {
+                let p = p.clone();
+                rt::spawn_local(async move {
+                    // Only the phone's owner may reset it: the phone's own password, through its polkit prompt.
+                    if !crate::data::guard::phone_password().await {
+                        p.set_message(t("Couldn't show the screen lock prompt"), true);
+                        return;
+                    }
+                    // Everything is deleted at the next start, which is now (reset.rs).
+                    crate::data::reset::start();
+                    p.set_message(t("Something went wrong"), true);
+                });
             });
         },
     );
-}
-
-/// "Forgot PIN?": the sealed secrets can't be read any more, so remove every server and start over.
-pub fn forget_everything() {
-    for s in servers::all() {
-        crate::data::forget_server(&s.id);
-    }
-    servers::remove_all();
-    lock::disable();
 }
 
 // ---------------------------------------------------------------- PIN screens

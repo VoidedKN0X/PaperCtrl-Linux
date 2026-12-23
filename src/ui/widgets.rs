@@ -803,3 +803,12 @@ pub fn when_near_view(w: &impl IsA<gtk::Widget>, f: impl FnOnce() + 'static) {
     }
     w.connect_map(on_map);
 }
+
+/// The button's words take more lines when they don't fit on one (large text, longer languages): a
+/// button that can't shrink makes the whole page wider than the screen.
+pub fn wrap_label(b: &gtk::Button) {
+    if let Some(l) = b.child().and_downcast::<gtk::Label>() {
+        l.set_wrap(true);
+        l.set_xalign(0.0);
+    }
+}

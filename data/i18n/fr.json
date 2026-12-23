@@ -83,7 +83,7 @@
 "Choice": "Choix",
 "Choices": "Choix",
 "Choose a file to upload": "Choisir un fichier à envoyer",
-"Choose an app PIN": "Choisissez un code PIN",
+"Choose an app PIN": "Choisir un code PIN",
 "Clear": "Effacer",
 "Clear finished": "Effacer les terminés",
 "Clear selection": "Effacer la sélection",
@@ -501,7 +501,7 @@
 "Text": "Texte",
 "That authentication code wasn't right. Codes change every 30 seconds; try the current one.": "Ce code d'authentification n'était pas correct. Les codes changent toutes les 30 secondes ; essayez le code actuel.",
 "The PDF's password": "Le mot de passe du PDF",
-"The PIN can't be recovered, because it encrypts your server logins. PaperCtrl will remove every server from this phone, with its queued uploads and cached data. Everything on your Paperless server stays.": "Le code PIN ne peut pas être récupéré, car il chiffre vos connexions aux serveurs. PaperCtrl va retirer tous les serveurs de ce téléphone, avec leurs envois en file et leurs données en cache. Tout ce qui est sur votre serveur Paperless reste.",
+"The PIN can't be recovered, because it encrypts your server logins. PaperCtrl will remove every server from this phone, with its queued uploads, a scan you haven't finished and cached data. Everything on your Paperless server stays.": "Le code PIN ne peut pas être récupéré, car il chiffre vos connexions aux serveurs. PaperCtrl va retirer tous les serveurs de ce téléphone, avec leurs envois en file, une numérisation inachevée et leurs données en cache. Tout ce qui est sur votre serveur Paperless reste.",
 "The PINs didn't match. Start again.": "Les codes PIN ne correspondent pas. Recommencez.",
 "The address forwards to a sign-in page on {host} instead of to Paperless. If your reverse proxy protects Paperless with a login (Authelia, Authentik…), let the /api/ path through without it, or use the home-network address.": "L'adresse renvoie vers une page de connexion sur {host} au lieu de Paperless. Si votre proxy inverse protège Paperless par une connexion (Authelia, Authentik…), laissez passer le chemin /api/ sans elle, ou utilisez l'adresse du réseau domestique.",
 "The certificate has changed": "Le certificat a changé",
@@ -669,5 +669,12 @@
 "{title}: {from} → {to}": "{title} : {from} → {to}",
 "“{title}” left the inbox": "« {title} » a quitté la boîte de réception",
 "Plain HTTP is only allowed for addresses on your own network or VPN. Use https:// for this server.": "Le HTTP non chiffré n'est autorisé que pour les adresses de votre propre réseau ou VPN. Utilisez https:// pour ce serveur.",
-"the upload queue can't be opened": "la file d'envoi ne peut pas être ouverte"
+"the upload queue can't be opened": "la file d'envoi ne peut pas être ouverte",
+"Google-free · Telemetry-free · arm64": "Sans Google · Sans télémétrie · arm64",
+"Continue": "Continuer",
+"Delete and reset?": "Supprimer et réinitialiser ?",
+"This can't be undone. Your phone may ask for its password first.": "Cette action est irréversible. Votre téléphone demandera peut-être d'abord son mot de passe.",
+"Delete and reset": "Supprimer et réinitialiser",
+"Not everything could be deleted, so the app lock stays on. Try again.": "Tout n'a pas pu être supprimé : le verrouillage reste actif. Réessayez.",
+"Something went wrong": "Une erreur est survenue"
 }

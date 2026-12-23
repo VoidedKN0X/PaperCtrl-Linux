@@ -104,8 +104,10 @@ pub fn open(win: &Window) {
             sub.set_justify(gtk::Justification::Center);
             sub.set_xalign(0.5);
             sub.set_margin_top(8);
+            sub.set_margin_start(20);
+            sub.set_margin_end(20);
             body.append(&sub);
-            for s in ["GOOGLE-FREE · TELEMETRY-FREE · AARCH64".to_string(), f("PaperCtrl {v} · VKNXWorks", &[("v", &env!("CARGO_PKG_VERSION"))]).to_uppercase()] {
+            for s in [t("Google-free · Telemetry-free · arm64").to_uppercase(), f("PaperCtrl {v} · VKNXWorks", &[("v", &env!("CARGO_PKG_VERSION"))]).to_uppercase()] {
                 body.append(&gtk::Label::builder().label(s).css_classes(["ctrl-label"]).margin_top(10).build());
             }
         }

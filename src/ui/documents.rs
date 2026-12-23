@@ -491,8 +491,8 @@ pub fn filter_sheet(win: &Window, initial: Query, md: Rc<Metadata>, on_apply: im
             modes.set_margin_end(20);
             let mut first: Option<gtk::ToggleButton> = None;
             for m in TextMode::ALL {
-                // The label may shorten, so the four choices always fit across a phone screen.
-                let lbl = gtk::Label::builder().label(m.label()).ellipsize(gtk::pango::EllipsizeMode::End).build();
+                // The label may take two lines, so the four choices always fit across a phone screen.
+                let lbl = gtk::Label::builder().label(m.label()).wrap(true).justify(gtk::Justification::Center).build();
                 let b = gtk::ToggleButton::builder().child(&lbl).tooltip_text(m.label()).hexpand(true).active(cur.text_mode == m).build();
                 if let Some(f0) = &first {
                     b.set_group(Some(f0));
@@ -634,7 +634,6 @@ pub fn filter_sheet(win: &Window, initial: Query, md: Rc<Metadata>, on_apply: im
         d2.close();
     }));
     buttons.append(&apply);
-    buttons.set_homogeneous(true);
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&header);
     tv.add_bottom_bar(&buttons);

@@ -327,14 +327,6 @@ pub fn unseal_tokens() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// "Forgot PIN": every server goes, with its queue and caches.
-pub fn remove_all() {
-    persist(&[]);
-    crate::data::prefs::update(|p| p.active_server.clear());
-    reset_session();
-    changed();
-}
-
 thread_local! {
     static WATCHERS: std::cell::RefCell<Vec<(gtk::glib::WeakRef<gtk::Widget>, std::rc::Weak<dyn Fn()>)>> = const { std::cell::RefCell::new(Vec::new()) };
 }

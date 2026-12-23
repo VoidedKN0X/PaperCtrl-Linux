@@ -94,6 +94,7 @@ fn form(win: &Window, pushed: bool) -> (gtk::Widget, ()) {
     }
     lan_box.append(&notice("user-home-symbolic", t("PaperCtrl starts on the main address. To use this one (faster at home), pick it under You → Servers and accounts → Address in use. PaperCtrl never switches by itself: it stays on the address you pick until you change it."), false));
     let add_lan = gtk::Button::builder().label(t("Add a home-network address")).css_classes(["flat"]).halign(gtk::Align::Start).build();
+    crate::ui::widgets::wrap_label(&add_lan);
     {
         let (lb, b) = (lan_box.clone(), add_lan.clone());
         add_lan.connect_clicked(move |_| {
@@ -125,6 +126,7 @@ fn form(win: &Window, pushed: bool) -> (gtk::Widget, ()) {
     pw_list.append(&code);
     pw_box.append(&pw_list);
     let add_code = gtk::Button::builder().label(t("I use two-factor authentication")).css_classes(["flat"]).halign(gtk::Align::Start).build();
+    crate::ui::widgets::wrap_label(&add_code);
     {
         let (c, b) = (code.clone(), add_code.clone());
         add_code.connect_clicked(move |_| {
