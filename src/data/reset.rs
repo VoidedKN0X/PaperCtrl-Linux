@@ -79,7 +79,11 @@ pub fn finish() {
     keys::delete(keys::CREDENTIALS);
     prefs::update(|p| p.active_server.clear());
     test_kill("erased");
-    lock::disable();
+    // (Without an answer from the keyring the lock stays on; the next start goes on here.)
+    if !lock::disable() {
+        FAILED.store(true, Ordering::SeqCst);
+        return;
+    }
     test_kill("unlocked");
     let _ = std::fs::remove_file(dir().join(MARKER));
     sync_dir(&dir());

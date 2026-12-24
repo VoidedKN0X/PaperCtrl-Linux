@@ -315,6 +315,11 @@ pub fn seal_tokens() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Whether a saved login can still only be read with the lock's key.
+pub fn needs_lock() -> bool {
+    read_list().iter().any(|s| lock::needs_key(&keys::decrypt_secret(&s.token_enc)))
+}
+
 /// The app lock is being turned off (while unlocked): back to keyring-only encryption.
 pub fn unseal_tokens() -> anyhow::Result<()> {
     let mut list = all();
