@@ -4,6 +4,10 @@ What changed in each release of PaperCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.PaperCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.17 (2026-12-24)
+
+Turning off the app lock while your phone's keyring doesn't answer now leaves the lock on and says so. Before, PaperCtrl could come back locked with no PIN that opened it, and you had to connect to your server again. A keyring that doesn't answer no longer counts as a wrong PIN either. After wrong PINs, a wait that is over no longer starts again when you open PaperCtrl again.
+
 ## v1.0.16 (2026-12-23)
 
 The 9:00 inbox reminder is no longer lost when NtfyCtrl (1.0.9 or older) wakes PaperCtrl just before nine.

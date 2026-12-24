@@ -91,6 +91,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.17" date="2026-12-24">
+      <description>
+        <p>Turning off the app lock while your phone's keyring doesn't answer now leaves the lock on and says so. Before, PaperCtrl could come back locked with no PIN that opened it, and you had to connect to your server again. A keyring that doesn't answer no longer counts as a wrong PIN either. After wrong PINs, a wait that is over no longer starts again when you open PaperCtrl again.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/PaperCtrl-Linux/releases/tag/v1.0.17</url>
+    </release>
     <release version="1.0.16" date="2026-12-23">
       <description>
         <p>The 9:00 inbox reminder is no longer lost when NtfyCtrl (1.0.9 or older) wakes PaperCtrl just before nine.</p>
