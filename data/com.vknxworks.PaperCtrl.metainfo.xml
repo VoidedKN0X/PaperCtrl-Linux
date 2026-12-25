@@ -91,6 +91,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.18" date="2026-12-25">
+      <description>
+        <p>Documents waiting to be uploaded are no longer lost when their list is damaged: they come back in the upload queue, and nothing is sent before you say so. Damaged settings, lock and server files no longer count as empty: they are kept under another name, you are told once, and the app lock stays on. A server that couldn't be removed because nothing could be saved stays, and PaperCtrl says so. A document that had arrived although the answer got lost is no longer called failed. The app lock now covers open menus and dialogs too, and the scanner's camera stops behind it.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/PaperCtrl-Linux/releases/tag/v1.0.18</url>
+    </release>
     <release version="1.0.17" date="2026-12-24">
       <description>
         <p>Turning off the app lock while your phone's keyring doesn't answer now leaves the lock on and says so. Before, PaperCtrl could come back locked with no PIN that opened it, and you had to connect to your server again. A keyring that doesn't answer no longer counts as a wrong PIN either. After wrong PINs, a wait that is over no longer starts again when you open PaperCtrl again.</p>
