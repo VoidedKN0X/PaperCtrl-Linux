@@ -66,7 +66,7 @@ static STATE: Mutex<Option<State>> = Mutex::new(None);
 fn dir() -> PathBuf {
     crate::data::prefs::data_dir().join("scan-session")
 }
-fn index() -> PathBuf {
+pub fn index() -> PathBuf {
     dir().join("pages.json")
 }
 fn photo(id: &str) -> PathBuf {
@@ -76,15 +76,36 @@ fn preview_path(p: &ScanPage, side: usize) -> PathBuf {
     dir().join(format!("{}.p{}-{side}.jpg", p.id, p.version))
 }
 
+/// Photos that aren't in the list (it was damaged) come back as pages, uncropped, in the order they were taken.
+fn rescued(known: &[ScanPage]) -> Vec<ScanPage> {
+    let mut v: Vec<(std::time::SystemTime, ScanPage)> = vec![];
+    for e in std::fs::read_dir(dir()).into_iter().flatten().flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        // (Previews are "<id>.p<version>-<side>.jpg".)
+        let Some(id) = name.strip_suffix(".jpg").filter(|i| !i.contains('.')) else { continue };
+        if known.iter().all(|p| p.id != id) {
+            let at = e.metadata().and_then(|m| m.modified()).unwrap_or(std::time::UNIX_EPOCH);
+            v.push((at, ScanPage { id: id.into(), corners: vec![], rotation: 0, filter: enhanced(), version: 1 }));
+        }
+    }
+    v.sort_by_key(|(at, _)| *at);
+    v.into_iter().map(|(_, p)| p).collect()
+}
+
 fn with<T>(f: impl FnOnce(&mut State) -> T) -> T {
     let mut g = STATE.lock().expect("scan state");
     let s = g.get_or_insert_with(|| {
-        let pages: Vec<ScanPage> = std::fs::read(index()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-        let pages: Vec<ScanPage> = pages.into_iter().filter(|p| photo(&p.id).exists()).collect();
+        let pages: Vec<ScanPage> = crate::intact::load(&index());
+        let mut pages: Vec<ScanPage> = pages.into_iter().filter(|p| photo(&p.id).exists()).collect();
+        // (Only then: a page removed just before PaperCtrl was stopped stays removed.)
+        if !crate::intact::complete(&index()) || !index().exists() {
+            pages.extend(rescued(&pages));
+        }
         // Can the sealed photos be opened? A key that opens one opens them all.
         let key = sealed::key(true);
-        let sealed_one = pages.iter().map(|p| photo(&p.id)).find(|p| sealed::is_sealed_file(p));
-        let unreadable = sealed_one.is_some_and(|p| key.is_none_or(|k| std::fs::read(&p).ok().and_then(|b| sealed::open(&k, &b).ok()).is_none()));
+        // (One that doesn't open while another does is a damaged photo, not another key.)
+        let mut shut = pages.iter().map(|p| photo(&p.id)).filter(|p| sealed::is_sealed_file(p)).peekable();
+        let unreadable = shut.peek().is_some() && !shut.any(|p| sealed::read(key.as_ref(), &p).is_ok());
         if !unreadable {
             if let (Some(k), Ok(rd)) = (key, std::fs::read_dir(dir())) {
                 for e in rd.flatten() {

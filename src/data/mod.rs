@@ -4,6 +4,8 @@ pub mod files;
 pub mod guard;
 pub mod keys;
 pub mod lock;
+pub mod lockstate;
+pub(crate) use crate::intact;
 pub mod metadata;
 pub mod openwith;
 pub mod prefs;
@@ -21,4 +23,10 @@ pub fn forget_server(id: &str) {
     files::offline_clear(id);
     files::clear_viewed();
     metadata::invalidate(id);
+    if servers::all().is_empty() {
+        // (The copies of a damaged queue have the names of documents.)
+        if let Some(d) = queue::index().parent() {
+            crate::intact::forget(d);
+        }
+    }
 }

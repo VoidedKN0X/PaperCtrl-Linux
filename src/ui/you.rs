@@ -27,7 +27,12 @@ pub fn address_picker(win: &Window, s: &Server) {
         (false, f("{kind} · {address}", &[("kind", &address_kind(false)), ("address", &s.url.trim_end_matches('/'))])),
         (true, f("{kind} · {address}", &[("kind", &address_kind(true)), ("address", &lan.trim_end_matches('/'))])),
     ];
-    widgets::choose(win, &f("Address for {host}", &[("host", &s.host())]), None, opts, Some(s.uses_lan()), move |lan| servers::use_address(&id, lan));
+    let w = win.clone();
+    widgets::choose(win, &f("Address for {host}", &[("host", &s.host())]), None, opts, Some(s.uses_lan()), move |lan| {
+        if let Err(e) = servers::use_address(&id, lan) {
+            w.toast(&e.to_string());
+        }
+    });
 }
 
 pub fn open(win: &Window) {
@@ -174,9 +179,13 @@ pub fn servers_screen(win: &Window) {
                 let (w, s2) = (win.clone(), s.clone());
                 r.add_suffix(&widgets::icon_button("system-log-out-symbolic", t("Remove"), move |_| {
                     let id = s2.id.clone();
+                    let w2 = w.clone();
                     widgets::confirm(&w, &f("Remove {host} from this phone?", &[("host", &s2.host())]), Some(t("PaperCtrl forgets the server and its token, and deletes anything still waiting in the upload queue for it. The token stays valid on the server; you can delete it there from your profile.")), t("Remove"), true, move || {
-                        crate::data::forget_server(&id);
-                        servers::remove(&id);
+                        // Off the phone first, then what belongs to it.
+                        match servers::remove(&id) {
+                            Ok(()) => crate::data::forget_server(&id),
+                            Err(e) => w2.toast(&e.to_string()),
+                        }
                     });
                 }));
                 g.add(&r);

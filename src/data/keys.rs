@@ -15,6 +15,13 @@ use rand::RngCore;
 
 static CACHE: Mutex<Option<HashMap<&'static str, [u8; 32]>>> = Mutex::new(None);
 
+/// The kinds whose key was made in this run: nothing from before is sealed with it.
+static MADE: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
+
+pub fn made_now(kind: &str) -> bool {
+    MADE.lock().is_ok_and(|m| m.contains(&kind))
+}
+
 pub const CREDENTIALS: &str = "credentials-key";
 pub const DATA: &str = "data-key";
 pub const LOCK_PEPPER: &str = "lock-pepper";
@@ -70,6 +77,9 @@ pub fn find(kind: &'static str, create: bool) -> Result<Option<[u8; 32]>, ()> {
         rand::thread_rng().fill_bytes(&mut k);
         let v = base64::engine::general_purpose::STANDARD.encode(k);
         keyring(kind, Secret::Put { label: label(kind), value: v.into_bytes() }).await.ok_or(())?;
+        if let Ok(mut m) = MADE.lock() {
+            m.push(kind);
+        }
         Ok(Some(k))
     })?;
     if let (Some(key), Ok(mut c)) = (key, CACHE.lock()) {

@@ -9,6 +9,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 
 use crate::data::servers;
+use crate::i18n::t;
 
 #[derive(Clone)]
 pub struct Window(Rc<Inner>);
@@ -175,13 +176,27 @@ impl Window {
         if self.locked() {
             crate::ui::lock::lock_screen(self);
         }
+        // The queue and the scanned pages are read in the background; then it is known what couldn't be read.
+        let w = self.clone();
+        crate::rt::spawn_local(async move {
+            while !crate::data::queue::loaded() {
+                gtk::glib::timeout_future(std::time::Duration::from_millis(500)).await;
+            }
+            let _ = gtk::gio::spawn_blocking(crate::scan::session::pages).await;
+            tell_unreadable(w.widget());
+        });
     }
 
     fn rebuild(&self) {
         let id = servers::active_server().map(|s| s.id).unwrap_or_default();
         self.0.built_for.replace(id.clone());
         self.0.built_locked.set(self.locked());
-        if id.is_empty() {
+        if self.locked() {
+            // Nothing behind the lock: the pages are made after unlocking (and would ask a keyring that
+            // may not answer for the keys of what they show, holding up the lock page).
+            self.set_tabs(None);
+            self.0.nav.replace(&[adw::NavigationPage::builder().title("PaperCtrl").tag("blank").child(&gtk::Box::new(gtk::Orientation::Vertical, 0)).build()]);
+        } else if id.is_empty() {
             self.set_tabs(None);
             self.0.nav.replace(&[crate::ui::setup::first_page(self)]);
         } else {
@@ -243,4 +258,19 @@ thread_local! {
 /// A floating Add button came on screen or left it (messages keep clear of it).
 pub fn fab_shown(on: bool) {
     FAB_SHOWN.with(|f| f.set(on));
+}
+
+/// Says once what of the app's own files couldn't be read.
+pub fn tell_unreadable(win: &impl IsA<gtk::Widget>) {
+    // Behind the app lock the note stays where it is: unlocking calls this again.
+    if win.as_ref().downcast_ref::<adw::ApplicationWindow>().is_some_and(crate::ui::cover::shown) {
+        return;
+    }
+    crate::ui::unreadable::tell(win, &[
+        (crate::data::servers::path(), t("Servers: some may be missing. Add them again.")),
+        (crate::data::queue::index(), t("Documents waiting to be uploaded: none was deleted, but some lost their details. Look in the upload queue.")),
+        (crate::scan::session::index(), t("The document you were scanning: all photos are still there. Check the order and the edges.")),
+        (crate::data::prefs::path(), t("Settings: some are back to what they were at the start. Check them.")),
+        (crate::data::lock::lost_file(), t("App lock: what it saved was damaged, so the lock is off now. Set a PIN again, and sign in again where the app asks for it.")),
+    ]);
 }

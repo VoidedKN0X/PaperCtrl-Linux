@@ -105,6 +105,12 @@ fn card(win: &Window, i: &Item, many_servers: bool) -> gtk::Box {
     let st = gtk::Label::builder().label(status_text(i)).xalign(0.0).wrap(true).css_classes(["caption"]).build();
     st.add_css_class(if i.status == Status::Failed { "error-text" } else { "dim-label" });
     col.append(&st);
+    // Brought back from a damaged list: where it was meant to go isn't known.
+    if i.status == Status::Failed && i.maybe_there && i.meta == Default::default() {
+        if let Some(s) = servers::by_id(&i.server_id) {
+            col.append(&gtk::Label::builder().label(f("Retry sends it to {server}", &[("server", &s.host())])).xalign(0.0).wrap(true).css_classes(["caption", "dim-label"]).build());
+        }
+    }
     let mut meta = vec![crate::fmt::bytes(i.size_bytes)];
     if many_servers {
         if let Some(s) = servers::by_id(&i.server_id) {

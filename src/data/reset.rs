@@ -84,6 +84,7 @@ pub fn finish() {
         FAILED.store(true, Ordering::SeqCst);
         return;
     }
+    crate::intact::forget(&dir());
     test_kill("unlocked");
     let _ = std::fs::remove_file(dir().join(MARKER));
     sync_dir(&dir());
@@ -107,7 +108,7 @@ fn empty(dir: &Path, keep: &[&str]) -> bool {
 
 /// The servers and their sign-in, queued uploads, a scan that is not finished, and what is kept from the servers. The settings stay.
 fn erase() -> bool {
-    empty(&prefs::dir(), &["lock.json", "settings.json", MARKER]) & empty(&prefs::data_dir(), &[]) & empty(&prefs::cache_dir(), &[])
+    empty(&prefs::dir(), &["lock.json", "lock.json.copy", "lock.json.tries", "lock.json.writer", "settings.json", MARKER]) & empty(&prefs::data_dir(), &[]) & empty(&prefs::cache_dir(), &[])
 }
 
 #[cfg(test)]

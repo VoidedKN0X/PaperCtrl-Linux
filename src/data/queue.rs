@@ -18,6 +18,7 @@ use crate::api::models::{TaskState, UploadMeta};
 use crate::api::{Kind, PaperlessError};
 use crate::data::{sealed, servers};
 use crate::i18n::{f, t};
+use crate::intact;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -93,7 +94,7 @@ const FOLLOW_MS: i64 = 10 * 60 * 1000;
 fn dir() -> PathBuf {
     crate::data::prefs::data_dir().join("upload-queue")
 }
-fn index() -> PathBuf {
+pub fn index() -> PathBuf {
     dir().join("queue.json")
 }
 pub fn payload(id: &str) -> PathBuf {
@@ -163,11 +164,90 @@ fn write_index(list: &[Item]) {
     }
 }
 
-/// The saved queue, or None when it's a sealed file that can't be opened.
-fn read_index(key: Option<&[u8; 32]>) -> Option<Vec<Item>> {
-    let Ok(bytes) = std::fs::read(index()) else { return Some(vec![]) };
-    let plain = if sealed::is_sealed(&bytes) { sealed::open(key?, &bytes).ok()? } else { bytes };
-    Some(serde_json::from_slice(&plain).unwrap_or_default())
+/// The saved queue, or None when it can't be opened now. [new_key]: the key was made in this run.
+fn read_index(key: Option<&[u8; 32]>, new_key: bool) -> Option<Vec<Item>> {
+    let Some(bytes) = intact::bytes(&index()).ok()? else { return Some(vec![]) };
+    if !sealed::is_sealed(&bytes) {
+        return Some(intact::parse(&index(), &bytes).0);
+    }
+    let key = key?;
+    if let Ok(plain) = sealed::open(key, &bytes) {
+        return Some(intact::parse(&index(), &plain).0);
+    }
+    // It is either the key or the list. A key that opens a file that waits is the right one, so then the list
+    // is damaged: a copy of it is kept, and [rescued] brings the files back.
+    let right = opens_a_payload(key).unwrap_or(!new_key);
+    (right && intact::damaged(&index()) == intact::State::Damaged).then(Vec::new)
+}
+
+/// Whether `key` opens any of the sealed files that wait; None when there are none.
+fn opens_a_payload(key: &[u8; 32]) -> Option<bool> {
+    let mut any = None;
+    for e in std::fs::read_dir(dir()).into_iter().flatten().flatten() {
+        let p = e.path().join("payload");
+        if sealed::is_sealed_file(&p) {
+            if sealed::read(Some(key), &p).is_ok() {
+                return Some(true);
+            }
+            any = Some(false);
+        }
+    }
+    any
+}
+
+/// Files that wait here but aren't in the list `known` (it was damaged, or PaperCtrl was stopped before it
+/// was saved) come back in it. They aren't sent before you say so: where they were meant to go isn't known
+/// for sure, and Paperless may have them already.
+fn rescued(key: Option<&[u8; 32]>, known: &[Item], server: Option<String>) -> Vec<Item> {
+    let mut out = vec![];
+    for e in std::fs::read_dir(dir()).into_iter().flatten().flatten() {
+        let id = e.file_name().to_string_lossy().into_owned();
+        let file = payload(&id);
+        if known.iter().any(|i| i.id == id) || !file.is_file() {
+            continue;
+        }
+        let start = if sealed::is_sealed_file(&file) { sealed::read(key, &file).unwrap_or_default() } else { first_bytes(&file) };
+        let (ext, mime) = kind_of(&start);
+        let at = file.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or_else(now, |d| d.as_millis() as i64);
+        out.push(Item {
+            id,
+            server_id: server.clone().unwrap_or_default(),
+            file_name: format!("PaperCtrl {}{ext}", crate::fmt::date_ts(at / 1000)),
+            mime_type: mime.into(),
+            size_bytes: file.metadata().map(|m| m.len() as i64).unwrap_or(0),
+            meta: UploadMeta::default(),
+            status: Status::Failed,
+            progress: 0.0,
+            task_id: None,
+            document_id: None,
+            document_title: None,
+            message: Some(t("Its details were lost. Look whether Paperless has it already, then fill them in and try again.").into()),
+            begun: false,
+            maybe_there: true,
+            created_at: at,
+            updated_at: now(),
+        });
+    }
+    out
+}
+
+fn first_bytes(p: &std::path::Path) -> Vec<u8> {
+    use std::io::Read;
+    let mut b = vec![];
+    let _ = std::fs::File::open(p).map(|f| f.take(16).read_to_end(&mut b));
+    b
+}
+
+/// The name's ending and the type of a file that starts with `b`.
+fn kind_of(b: &[u8]) -> (&'static str, &'static str) {
+    match b {
+        [b'%', b'P', b'D', b'F', ..] => (".pdf", "application/pdf"),
+        [0xFF, 0xD8, 0xFF, ..] => (".jpg", "image/jpeg"),
+        [0x89, b'P', b'N', b'G', ..] => (".png", "image/png"),
+        [b'I', b'I', 42, 0, ..] | [b'M', b'M', 0, 42, ..] => (".tif", "image/tiff"),
+        [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => (".webp", "image/webp"),
+        _ => ("", "application/octet-stream"),
+    }
 }
 
 fn seal_payload(key: &[u8; 32], id: &str) {
@@ -207,7 +287,7 @@ fn update(id: &str, f: impl FnOnce(&mut Item)) -> Option<Item> {
 /// unfinished item is scheduled. A sealed queue that can't be opened is left exactly as it is.
 fn load() {
     let key = sealed::key(true);
-    let saved = read_index(key.as_ref());
+    let saved = read_index(key.as_ref(), crate::data::keys::made_now(crate::data::keys::DATA));
     let Some(saved) = saved else {
         if let Ok(mut s) = STATE.lock() {
             s.items.clear();
@@ -218,6 +298,7 @@ fn load() {
         return;
     };
     let n = now();
+    let back = rescued(key.as_ref(), &saved, servers::active_server().map(|s| s.id));
     let fixed: Vec<Item> = saved
         .iter()
         .filter(|i| !(i.status == Status::Done && n - i.updated_at > 7 * DAY_MS))
@@ -229,8 +310,10 @@ fn load() {
             }
             i
         })
+        .chain(back)
         .collect();
-    if fixed != saved || (key.is_some() && index().exists() && !sealed::is_sealed_file(&index())) {
+    // (Also when nothing came back of a damaged list: the next start reads a good one.)
+    if fixed != saved || (fixed.is_empty() && !intact::complete(&index())) || (key.is_some() && index().exists() && !sealed::is_sealed_file(&index())) {
         write_index(&fixed);
     }
     let ids: HashSet<&str> = fixed.iter().map(|i| i.id.as_str()).collect();
@@ -353,6 +436,10 @@ pub fn retry(id: &str) {
     }
     update(id, |i| {
         let restart = i.status == Status::Failed;
+        // Its server isn't known any more, because a list was damaged: the one in use, now that you ask for it.
+        if servers::by_id(&i.server_id).is_none() && (i.server_id.is_empty() || !intact::complete(&servers::path())) {
+            i.server_id = servers::active_server().map(|s| s.id).unwrap_or_default();
+        }
         i.status = if restart || i.task_id.is_none() { Status::Waiting } else { Status::Consuming };
         if restart {
             i.task_id = None;
@@ -395,8 +482,10 @@ pub fn clear_finished() {
     mutate(|l| l.retain(|i| i.status != Status::Done));
 }
 
-/// Sends the uploads that were waiting for an unlock right away.
+/// Sends the uploads that were waiting for an unlock right away. A queue that couldn't be opened while the
+/// keyring was silent is read again: it has answered now.
 pub fn resume_after_unlock() {
+    reload();
     let ids: Vec<String> = STATE.lock().map(|mut s| s.waiting_unlock.drain().collect()).unwrap_or_default();
     for id in ids {
         if get(&id).is_some_and(|i| i.is_active()) {
@@ -454,7 +543,7 @@ async fn work(id: &str) -> Next {
     }
     // The server was removed from the phone: nothing may be sent anywhere, and its file goes too.
     let list = servers::all();
-    if !list.is_empty() && !list.iter().any(|s| s.id == start.server_id) {
+    if !list.is_empty() && !list.iter().any(|s| s.id == start.server_id) && !start.server_id.is_empty() && intact::complete(&servers::path()) {
         remove_server(&start.server_id);
         return Next::Done;
     }
@@ -604,4 +693,84 @@ fn fail(item: &Item, message: &str) -> Next {
     .unwrap_or(item.clone());
     crate::notify::failed(&failed, message);
     Next::Done
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The tests share one folder.
+    static FOLDER: Mutex<()> = Mutex::new(());
+
+    /// A damaged list doesn't lose the files that wait: they are back in it, and nothing is sent by itself.
+    #[test]
+    fn waiting_files_survive_a_damaged_list() {
+        let _one = FOLDER.lock().unwrap_or_else(|e| e.into_inner());
+        let d = dir();
+        assert!(d.starts_with(std::env::temp_dir()) || std::env::var("XDG_DATA_HOME").is_ok_and(|x| x.contains("ut-home")), "only in a test folder");
+        let _ = std::fs::remove_dir_all(&d);
+        for (id, start) in [("a", &b"%PDF-1.4"[..]), ("b", &[0xFF, 0xD8, 0xFF, 0xE0]), ("known", b"%PDF-1.4")] {
+            std::fs::create_dir_all(d.join(id)).unwrap();
+            std::fs::write(payload(id), start).unwrap();
+        }
+        std::fs::create_dir_all(d.join("sent")).unwrap();
+        let row = |id: &str, size: &str| format!(r#"{{"id":"{id}","serverId":"s","fileName":"x.pdf","mimeType":"application/pdf","sizeBytes":{size},"status":"WAITING","createdAt":1,"updatedAt":1}}"#);
+        std::fs::write(index(), format!("[{},{}]", row("a", "\"broken\""), row("known", "8"))).unwrap();
+        let list = read_index(None, false).unwrap();
+        assert_eq!(list.iter().map(|i| i.id.as_str()).collect::<Vec<_>>(), ["known"]);
+        assert!(!intact::complete(&index()));
+        let mut back = rescued(None, &list, Some("s".into()));
+        back.sort_by(|a, b| a.id.cmp(&b.id));
+        assert_eq!(back.iter().map(|i| (i.id.as_str(), i.mime_type.as_str(), i.is_active(), i.maybe_there)).collect::<Vec<_>>(), [("a", "application/pdf", false, true), ("b", "image/jpeg", false, true)]);
+        assert!(back[0].file_name.ends_with(".pdf"));
+        // A list that is there but can't be opened says so, instead of being empty.
+        std::fs::remove_file(index()).unwrap();
+        std::fs::create_dir(index()).unwrap();
+        assert!(read_index(None, false).is_none());
+        let _ = std::fs::remove_dir_all(&d);
+        assert_eq!(read_index(None, false), Some(vec![]));
+    }
+
+    /// A sealed list that doesn't open: the key or the list? Files that wait and open say that it is the list.
+    #[test]
+    fn a_damaged_sealed_list_or_another_key() {
+        let _one = FOLDER.lock().unwrap_or_else(|e| e.into_inner());
+        let d = dir();
+        assert!(d.starts_with(std::env::temp_dir()) || std::env::var("XDG_DATA_HOME").is_ok_and(|x| x.contains("ut-home")), "only in a test folder");
+        let _ = std::fs::remove_dir_all(&d);
+        let (key, other) = ([7u8; 32], [8u8; 32]);
+        let good = sealed::seal(&key, b"[]");
+        let cut = good[..good.len() - 5].to_vec();
+        let mut changed = good.clone();
+        changed[30] ^= 1;
+        let copies = || std::fs::read_dir(dir()).into_iter().flatten().flatten().filter(|e| e.file_name().to_string_lossy().starts_with("queue.json.unreadable-")).count();
+        for bad in [&cut, &changed, &sealed::seal(&key, b"")[..15].to_vec()] {
+            std::fs::create_dir_all(d.join("a")).unwrap();
+            std::fs::create_dir_all(d.join("b")).unwrap();
+            std::fs::write(payload("a"), sealed::seal(&key, b"%PDF-1.4")).unwrap();
+            // (One of the files may be damaged too.)
+            std::fs::write(payload("b"), &sealed::seal(&key, b"%PDF-1.4")[..40]).unwrap();
+            std::fs::write(index(), bad).unwrap();
+            // Another key, a new one, or none: nothing is touched.
+            for (k, new) in [(Some(&other), false), (Some(&other), true), (None, false)] {
+                assert!(read_index(k, new).is_none());
+                assert_eq!((copies(), &std::fs::read(index()).unwrap()), (0, bad));
+            }
+            // The right one: the list is kept and the files come back.
+            assert_eq!(read_index(Some(&key), false), Some(vec![]));
+            assert_eq!((copies(), &std::fs::read(index()).unwrap()), (1, bad));
+            let back = rescued(Some(&key), &[], None);
+            assert_eq!(back.len(), 2);
+            assert!(back.iter().any(|i| i.id == "a" && i.mime_type == "application/pdf"));
+            std::fs::remove_dir_all(&d).unwrap();
+            // Nothing waits: nothing to lose, unless the key was made just now.
+            std::fs::create_dir_all(&d).unwrap();
+            std::fs::write(index(), bad).unwrap();
+            assert!(read_index(Some(&key), true).is_none());
+            assert_eq!(copies(), 0);
+            assert_eq!(read_index(Some(&key), false), Some(vec![]));
+            assert_eq!(copies(), 1);
+            std::fs::remove_dir_all(&d).unwrap();
+        }
+    }
 }

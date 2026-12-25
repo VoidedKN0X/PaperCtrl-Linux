@@ -70,19 +70,10 @@ pub fn seal_checked(key: &[u8; 32], plain: &[u8]) -> Option<Vec<u8>> {
     (open(key, &s).ok()? == plain).then_some(s)
 }
 
-/// Writes `bytes` to a temporary file next to `path`, syncs it and renames it over `path`.
+/// Writes `bytes` to a temporary file next to `path`, syncs it and renames it over `path` (not over one that
+/// couldn't be read, intact.rs).
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    use std::io::Write;
-    if let Some(d) = path.parent() {
-        std::fs::create_dir_all(d)?;
-    }
-    let tmp = path.with_extension(format!("{}tmp", path.extension().map(|e| format!("{}.", e.to_string_lossy())).unwrap_or_default()));
-    {
-        let mut f = std::fs::File::create(&tmp)?;
-        f.write_all(bytes)?;
-        f.sync_all()?;
-    }
-    std::fs::rename(&tmp, path)
+    crate::intact::write(path, bytes)
 }
 
 /// Writes `plain`, sealed when there's a key (an ordinary file otherwise).

@@ -113,12 +113,12 @@ pub struct Session {
 impl Session {
 }
 
-fn path() -> std::path::PathBuf {
+pub fn path() -> std::path::PathBuf {
     crate::data::prefs::dir().join("servers.json")
 }
 
 fn read_list() -> Vec<Server> {
-    std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    crate::intact::load(&path())
 }
 
 pub fn all() -> Vec<Server> {
@@ -130,25 +130,37 @@ pub fn by_id(id: &str) -> Option<Server> {
     all().into_iter().find(|s| s.id == id)
 }
 
-fn persist(list: &[Server]) {
-    let p = path();
-    if let Some(d) = p.parent() {
-        let _ = std::fs::create_dir_all(d);
+/// It couldn't be written down (a full phone): what is on the phone is as it was.
+#[derive(Debug)]
+pub struct NotSaved;
+impl std::fmt::Display for NotSaved {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(crate::i18n::t("This couldn't be saved. Is this phone's storage full?"))
     }
-    if let Ok(j) = serde_json::to_vec_pretty(list) {
-        let tmp = p.with_extension("json.tmp");
-        if std::fs::write(&tmp, j).is_ok() {
-            let _ = std::fs::rename(&tmp, &p);
-        }
-    }
+}
+impl std::error::Error for NotSaved {}
+
+fn write_list(path: &std::path::Path, list: &[Server]) -> Result<(), NotSaved> {
+    let j = serde_json::to_vec_pretty(list).map_err(|_| NotSaved)?;
+    crate::intact::write(path, &j).map_err(|_| NotSaved)
+}
+
+/// Saves the list. Err: it isn't on the phone, and the list in use is as it was too.
+fn persist(list: &[Server]) -> Result<(), NotSaved> {
+    write_list(&path(), list)?;
     if let Ok(mut g) = LIST.lock() {
         *g = Some(list.to_vec());
     }
+    Ok(())
 }
 
 /// The token of `server`, or None while it's sealed by the app lock and the app is locked (or the
 /// keyring can't open it any more).
 pub fn token_of(server: &Server) -> Option<String> {
+    // (Not even asked for: a keyring that doesn't answer would hold up the window, and its lock page.)
+    if sealed_shut() {
+        return None;
+    }
     let plain = keys::decrypt_secret(&server.token_enc);
     if plain.is_empty() {
         return None;
@@ -235,7 +247,7 @@ pub fn save(c: &Connected, lan_url: Option<String>, pins: &HashMap<String, Strin
     };
     list.retain(|s| s.id != server.id);
     list.push(server.clone());
-    persist(&list);
+    persist(&list)?;
     crate::data::prefs::update(|p| p.active_server = server.id.clone());
     reset_session();
     changed();
@@ -249,28 +261,35 @@ pub fn switch_to(id: &str) {
 }
 
 /// Makes the home-network address (true) or the main address the one used for server `id`.
-pub fn use_address(id: &str, lan: bool) {
+pub fn use_address(id: &str, lan: bool) -> Result<(), NotSaved> {
     let mut list = all();
-    let Some(s) = list.iter_mut().find(|s| s.id == id) else { return };
+    let Some(s) = list.iter_mut().find(|s| s.id == id) else { return Ok(()) };
     if (lan && s.lan_url.is_none()) || s.use_lan == lan {
-        return;
+        return Ok(());
     }
     s.use_lan = lan;
-    persist(&list);
+    persist(&list)?;
     reset_session();
     changed();
+    Ok(())
 }
 
-/// Forgets a server and its token on this phone. The token itself stays valid on the server.
-pub fn remove(id: &str) {
+/// Forgets a server and its token on this phone. The token itself stays valid on the server. Err: it is still
+/// here, and would be back at the next start.
+pub fn remove(id: &str) -> Result<(), NotSaved> {
     let mut list = all();
     list.retain(|s| s.id != id);
-    persist(&list);
+    persist(&list)?;
+    if list.is_empty() {
+        // (Copies of a damaged list hold sign-ins too.)
+        crate::intact::forget(&crate::data::prefs::dir());
+    }
     if crate::data::prefs::load().active_server == id {
         crate::data::prefs::update(|p| p.active_server = list.first().map(|s| s.id.clone()).unwrap_or_default());
     }
     reset_session();
     changed();
+    Ok(())
 }
 
 /// Refreshes the saved name, rights and version after the server reports them again.
@@ -285,7 +304,8 @@ pub fn refresh_details(id: &str, display_name: &str, is_superuser: bool, version
     }
     if *s != before {
         let updated = s.clone();
-        persist(&list);
+        // (Asked again at the next start.)
+        let _ = persist(&list);
         if let Ok(mut a) = ACTIVE.lock() {
             if let Some(x) = a.as_mut().filter(|x| x.server.id == id) {
                 x.server = updated;
@@ -310,7 +330,7 @@ pub fn seal_tokens() -> anyhow::Result<()> {
         }
     }
     if any {
-        persist(&list);
+        persist(&list)?;
     }
     Ok(())
 }
@@ -328,7 +348,7 @@ pub fn unseal_tokens() -> anyhow::Result<()> {
             s.token_enc = keys::encrypt_secret(&t)?;
         }
     }
-    persist(&list);
+    persist(&list)?;
     Ok(())
 }
 
@@ -354,4 +374,52 @@ pub fn watch(owner: &impl gtk::prelude::IsA<gtk::Widget>, f: impl Fn() + 'static
     use gtk::prelude::*;
     let weak = owner.upcast_ref::<gtk::Widget>().downgrade();
     WATCHERS.with(|w| w.borrow_mut().push((weak, crate::ui::release::tie(owner, std::rc::Rc::new(f) as std::rc::Rc<dyn Fn()>))));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    /// The build machine runs the tests as root, whom a folder without write permission doesn't stop.
+    fn not_as_root() {
+        unsafe extern "C" {
+            fn setfsuid(uid: u32) -> i32;
+        }
+        unsafe { setfsuid(65534) };
+    }
+
+    #[test]
+    fn a_list_that_is_not_written_says_so() {
+        not_as_root();
+        let d = std::env::temp_dir().join(format!("paperctrl-servers-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("servers.json");
+        let two = [Server { id: "a".into(), ..Default::default() }, Server { id: "b".into(), ..Default::default() }];
+        write_list(&f, &two).unwrap();
+        std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o500)).unwrap();
+        assert!(std::fs::write(d.join("x"), "x").is_err(), "the write has to fail for this test");
+        assert!(write_list(&f, &two[..1]).is_err());
+        std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o700)).unwrap();
+        assert_eq!(crate::intact::load::<Vec<Server>>(&f), two);
+        write_list(&f, &two[..1]).unwrap();
+        assert_eq!(crate::intact::load::<Vec<Server>>(&f), two[..1]);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_server_that_can_not_be_removed_stays() {
+        assert!(path().starts_with(std::env::temp_dir()) || std::env::var("XDG_CONFIG_HOME").is_ok_and(|x| x.contains("ut-home")), "only in a test folder");
+        std::fs::create_dir_all(path().parent().unwrap()).unwrap();
+        persist(&[Server { id: "a".into(), ..Default::default() }]).unwrap();
+        // (Something in the way that nobody can write over.)
+        std::fs::remove_file(path()).unwrap();
+        std::fs::create_dir(path()).unwrap();
+        assert!(remove("a").is_err());
+        assert!(by_id("a").is_some());
+        std::fs::remove_dir(path()).unwrap();
+        assert!(remove("a").is_ok());
+        assert!(by_id("a").is_none());
+    }
 }

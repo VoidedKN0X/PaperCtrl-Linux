@@ -647,7 +647,9 @@ pub fn offline_bars(state: &State, retry: Rc<dyn Fn()>) -> gtk::Box {
                 Some((
                     if lan { t("Use main address") } else { t("Use home address") },
                     Box::new(move || {
-                        servers::use_address(&id, !lan);
+                        if let (Err(e), Some(w)) = (servers::use_address(&id, !lan), crate::ui::window::Window::current()) {
+                            w.toast(&e.to_string());
+                        }
                         retry();
                     }),
                 )),

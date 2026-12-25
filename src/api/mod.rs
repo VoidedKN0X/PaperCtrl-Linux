@@ -159,6 +159,9 @@ pub fn humanize(e: &anyhow::Error) -> String {
     if e.downcast_ref::<crate::data::servers::Locked>().is_some() {
         return t("PaperCtrl is locked. Unlock it and try again.").into();
     }
+    if let Some(n) = e.downcast_ref::<crate::data::servers::NotSaved>() {
+        return n.to_string();
+    }
     classify(e).message()
 }
 
