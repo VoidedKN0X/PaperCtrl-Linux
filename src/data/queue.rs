@@ -195,6 +195,25 @@ fn opens_a_payload(key: &[u8; 32]) -> Option<bool> {
     any
 }
 
+/// Removes the folders of uploads that are over: those Paperless said it has (`saved`, and no longer in `now`), and
+/// empty ones. Any other folder may hold a document nobody else has, also when it can't be read now: it stays.
+fn tidy(saved: &[Item], now: &[Item]) {
+    let ids: HashSet<&str> = now.iter().map(|i| i.id.as_str()).collect();
+    for e in std::fs::read_dir(dir()).into_iter().flatten().flatten() {
+        let name = e.file_name();
+        let id = name.to_string_lossy();
+        if ids.contains(id.as_ref()) || !e.file_type().is_ok_and(|t| t.is_dir()) {
+            continue;
+        }
+        if saved.iter().any(|i| i.id == id && i.status == Status::Done) {
+            let _ = std::fs::remove_dir_all(e.path());
+        } else {
+            // (This refuses a folder with anything in it.)
+            let _ = std::fs::remove_dir(e.path());
+        }
+    }
+}
+
 /// Files that wait here but aren't in the list `known` (it was damaged, or PaperCtrl was stopped before it
 /// was saved) come back in it. They aren't sent before you say so: where they were meant to go isn't known
 /// for sure, and Paperless may have them already.
@@ -203,7 +222,8 @@ fn rescued(key: Option<&[u8; 32]>, known: &[Item], server: Option<String>) -> Ve
     for e in std::fs::read_dir(dir()).into_iter().flatten().flatten() {
         let id = e.file_name().to_string_lossy().into_owned();
         let file = payload(&id);
-        if known.iter().any(|i| i.id == id) || !file.is_file() {
+        // (One that can't be read now stays where it is, and comes back when it can.)
+        if known.iter().any(|i| i.id == id) || !file.is_file() || std::fs::File::open(&file).is_err() {
             continue;
         }
         let start = if sealed::is_sealed_file(&file) { sealed::read(key, &file).unwrap_or_default() } else { first_bytes(&file) };
@@ -316,14 +336,7 @@ fn load() {
     if fixed != saved || (fixed.is_empty() && !intact::complete(&index())) || (key.is_some() && index().exists() && !sealed::is_sealed_file(&index())) {
         write_index(&fixed);
     }
-    let ids: HashSet<&str> = fixed.iter().map(|i| i.id.as_str()).collect();
-    if let Ok(rd) = std::fs::read_dir(dir()) {
-        for e in rd.flatten() {
-            if e.path().is_dir() && !ids.contains(e.file_name().to_string_lossy().as_ref()) {
-                let _ = std::fs::remove_dir_all(e.path());
-            }
-        }
-    }
+    tidy(&saved, &fixed);
     if let Some(k) = &key {
         for i in &fixed {
             seal_payload(k, &i.id);
@@ -385,7 +398,11 @@ pub fn enqueue(server_id: &str, file: &std::path::Path, file_name: &str, mime: &
     let target = payload(&id);
     std::fs::create_dir_all(target.parent().expect("parent"))?;
     if std::fs::rename(file, &target).is_err() {
-        std::fs::copy(file, &target)?;
+        if let Err(e) = std::fs::copy(file, &target) {
+            // Half a copy isn't something that waits.
+            let _ = std::fs::remove_dir_all(target.parent().expect("parent"));
+            return Err(e.into());
+        }
         let _ = std::fs::remove_file(file);
     }
     let size = target.metadata().map(|m| m.len() as i64).unwrap_or(0);
@@ -427,7 +444,7 @@ pub fn update_meta(id: &str, meta: UploadMeta) {
 /// Tries a failed or waiting item again now. A failed upload is sent again from the start.
 pub fn retry(id: &str) {
     let Some(item) = get(id) else { return };
-    if !payload(id).exists() && item.task_id.is_none() {
+    if matches!(payload(id).try_exists(), Ok(false)) && item.task_id.is_none() {
         update(id, |i| {
             i.status = Status::Failed;
             i.message = Some(t("The file is no longer on this phone. Remove this item and share or scan it again.").into());
@@ -558,7 +575,7 @@ async fn work(id: &str) -> Next {
     let mut item = start;
     if item.task_id.is_none() {
         let p = payload(id);
-        if !p.exists() {
+        if matches!(p.try_exists(), Ok(false)) {
             return fail(&item, t("The file is no longer on this phone. Remove this item and share or scan it again."));
         }
         let data = match std::fs::read(&p).map_err(anyhow::Error::from).and_then(|b| if sealed::is_sealed(&b) { sealed::key(false).ok_or_else(|| anyhow::anyhow!("no key")).and_then(|k| Ok(sealed::open(&k, &b)?)) } else { Ok(b) }) {
@@ -668,7 +685,7 @@ async fn follow(client: &crate::api::Client, start: Item) -> Next {
 fn handle_error(item: &Item, e: anyhow::Error) -> Next {
     let p = crate::api::classify(&e);
     let permanent = e.downcast_ref::<PaperlessError>().is_some()
-        && matches!(p.kind, Kind::BadToken | Kind::Forbidden | Kind::TooLarge | Kind::Unexpected | Kind::NotFound | Kind::NotPaperless | Kind::CleartextBlocked | Kind::TooOld | Kind::NoUploadTask | Kind::DifferentServer | Kind::TooManyRedirects);
+        && matches!(p.kind, Kind::BadToken | Kind::Forbidden | Kind::TooLarge | Kind::Unexpected | Kind::NotFound | Kind::NotPaperless | Kind::CleartextBlocked | Kind::TooOld | Kind::NoUploadTask | Kind::DifferentServer | Kind::TooManyRedirects | Kind::SentOn);
     if permanent {
         return fail(item, &p.message());
     }
@@ -729,6 +746,84 @@ mod tests {
         assert!(read_index(None, false).is_none());
         let _ = std::fs::remove_dir_all(&d);
         assert_eq!(read_index(None, false), Some(vec![]));
+    }
+
+    /// An upload the server sent on to another address has failed: it keeps its document, and only a tap sends it again.
+    #[test]
+    fn a_refused_upload_keeps_its_document() {
+        let _one = FOLDER.lock().unwrap_or_else(|e| e.into_inner());
+        let d = dir();
+        assert!(d.starts_with(std::env::temp_dir()), "only in a test folder");
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("r")).unwrap();
+        std::fs::write(payload("r"), b"%PDF-1.4").unwrap();
+        let item: Item = serde_json::from_str(r#"{"id":"r","serverId":"s","fileName":"x.pdf","mimeType":"application/pdf","sizeBytes":8,"status":"UPLOADING","createdAt":1,"updatedAt":1}"#).unwrap();
+        {
+            let mut s = STATE.lock().unwrap();
+            (s.items, s.loaded) = (vec![item.clone()], true);
+        }
+        let refused = PaperlessError::with(Kind::SentOn, Some("example.org".into()), None);
+        assert!(matches!(handle_error(&item, refused.into()), Next::Done));
+        let now = STATE.lock().unwrap().items.clone();
+        assert!(now.len() == 1 && now[0].status == Status::Failed && !now[0].is_active() && now[0].is_editable());
+        assert!(now[0].message.as_ref().unwrap().contains("(example.org)"));
+        assert_eq!(std::fs::read(payload("r")).unwrap(), b"%PDF-1.4");
+        {
+            let mut s = STATE.lock().unwrap();
+            (s.items, s.loaded) = (vec![], false);
+        }
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// Only what is over is removed: a folder or a file that can't be read now stays, and comes back later.
+    #[test]
+    fn what_cannot_be_read_stays() {
+        use std::os::unix::fs::PermissionsExt;
+        // (The build machine is root, whom a file without rights doesn't stop: only this thread isn't.)
+        unsafe extern "C" {
+            fn setfsuid(uid: u32) -> i32;
+        }
+        let _one = FOLDER.lock().unwrap_or_else(|e| e.into_inner());
+        let d = dir();
+        assert!(d.starts_with(std::env::temp_dir()), "only in a test folder");
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        // (Root gives it away; for anybody else this does nothing, and it is theirs already.)
+        let _ = std::os::unix::fs::chown(&d, Some(65534), None);
+        let me = unsafe { setfsuid(65534) };
+        let rights = |p: &std::path::Path, m| std::fs::set_permissions(p, std::fs::Permissions::from_mode(m)).unwrap();
+        for id in ["listed", "over", "shut", "secret", "other"] {
+            std::fs::create_dir(d.join(id)).unwrap();
+            std::fs::write(payload(id), b"%PDF-1.4").unwrap();
+        }
+        std::fs::rename(payload("other"), d.join("other").join("something")).unwrap();
+        std::fs::create_dir(d.join("empty")).unwrap();
+        let item = |id: &str, status: Status| Item { id: id.into(), status, ..rescued(None, &[], None).into_iter().find(|i| i.id == "listed").unwrap() };
+        let saved = [item("listed", Status::Waiting), item("over", Status::Done)];
+        rights(&d.join("shut"), 0);
+        rights(&payload("secret"), 0);
+        assert!(std::fs::read_dir(d.join("shut")).is_err() && std::fs::read(payload("secret")).is_err(), "can't be read");
+        assert_eq!(rescued(None, &saved, None).len(), 0);
+        tidy(&saved, &saved[..1]);
+        let left = || {
+            let mut v: Vec<_> = std::fs::read_dir(&d).unwrap().flatten().map(|e| e.file_name().into_string().unwrap()).collect();
+            v.sort();
+            v
+        };
+        assert_eq!(left(), ["listed", "other", "secret", "shut"]);
+        // They can be read again: both are back.
+        rights(&d.join("shut"), 0o700);
+        rights(&payload("secret"), 0o600);
+        let mut back: Vec<_> = rescued(None, &saved, None).into_iter().map(|i| (i.id, i.mime_type)).collect();
+        back.sort();
+        assert_eq!(back, [("secret".to_string(), "application/pdf".to_string()), ("shut".into(), "application/pdf".into())]);
+        // The queue's folder itself can't be listed: nothing happens.
+        rights(&d, 0o300);
+        tidy(&saved, &[]);
+        rights(&d, 0o700);
+        assert_eq!(left(), ["listed", "other", "secret", "shut"]);
+        unsafe { setfsuid(me as u32) };
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     /// A sealed list that doesn't open: the key or the list? Files that wait and open say that it is the list.

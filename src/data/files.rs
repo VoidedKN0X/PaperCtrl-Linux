@@ -253,12 +253,15 @@ pub const OFFLINE_MAX: u64 = 32 * 1024 * 1024;
 pub enum KeepError {
     TooLarge,
     NoKey,
+    /// An older copy that can't be opened couldn't be moved aside.
+    InTheWay,
 }
 impl std::fmt::Display for KeepError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
             KeepError::TooLarge => "too large to keep offline",
             KeepError::NoKey => "no data key",
+            KeepError::InTheWay => "an older copy is in the way",
         })
     }
 }
@@ -279,14 +282,17 @@ pub fn is_kept(server: &str, id: i64) -> bool {
     offline_dir(server).join(format!("{id}.json")).exists()
 }
 
-fn set_aside_if_unreadable(key: &[u8; 32], f: &Path) {
-    if !f.exists() {
-        return;
+/// Puts a copy that `key` can't open next to itself. Err: that failed, so nothing may be written in its place.
+fn set_aside_if_unreadable(key: &[u8; 32], f: &Path) -> std::io::Result<Option<PathBuf>> {
+    match std::fs::symlink_metadata(f) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        r => r?,
+    };
+    if std::fs::read(f).is_ok_and(|b| sealed::open(key, &b).is_ok()) {
+        return Ok(None);
     }
-    let readable = std::fs::read(f).ok().is_some_and(|b| sealed::open(key, &b).is_ok());
-    if !readable {
-        let _ = std::fs::rename(f, PathBuf::from(format!("{}.unreadable-{}", f.display(), crate::fmt::now_ms())));
-    }
+    let to = PathBuf::from(format!("{}.unreadable-{}", f.display(), crate::fmt::now_ms()));
+    std::fs::rename(f, &to).map(|_| Some(to))
 }
 
 /// Keeps `doc` and its downloaded `file` on the phone, encrypted.
@@ -304,8 +310,13 @@ pub fn keep(server: &str, doc: &Document, file: &LocalFile, original: bool) -> R
     let meta = sealed::seal_checked(&k, &serde_json::to_vec(&entry)?).ok_or(KeepError::NoKey)?;
     let (df, mf) = (dir.join(format!("{}.bin", doc.id)), dir.join(format!("{}.json", doc.id)));
     // An older copy this key can't open isn't overwritten: it's moved aside.
-    set_aside_if_unreadable(&k, &df);
-    set_aside_if_unreadable(&k, &mf);
+    let old = set_aside_if_unreadable(&k, &df).map_err(|_| KeepError::InTheWay)?;
+    if set_aside_if_unreadable(&k, &mf).is_err() {
+        if let Some(o) = old {
+            let _ = std::fs::rename(o, &df);
+        }
+        return Err(KeepError::InTheWay.into());
+    }
     sealed::write_atomic(&df, &data)?;
     sealed::write_atomic(&mf, &meta)?;
     Ok(entry)
@@ -361,4 +372,38 @@ pub fn offline_remove(server: &str, id: i64) {
 /// The server was removed from the app: everything kept for it goes too.
 pub fn offline_clear(server: &str) {
     let _ = std::fs::remove_dir_all(offline_dir(server));
+}
+
+#[cfg(test)]
+mod keep_tests {
+    use super::*;
+
+    /// An older copy that doesn't open is moved aside, and when that fails nothing is changed.
+    #[test]
+    fn an_older_copy_is_never_written_over() {
+        use std::os::unix::fs::PermissionsExt;
+        unsafe extern "C" {
+            fn setfsuid(uid: u32) -> i32;
+        }
+        unsafe { setfsuid(65534) };
+        let d = std::env::temp_dir().join(format!("paperctrl-keep-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let (key, f) = ([7u8; 32], d.join("5.bin"));
+        assert_eq!(set_aside_if_unreadable(&key, &f).unwrap(), None);
+        std::fs::write(&f, sealed::seal(&key, b"mine")).unwrap();
+        assert_eq!(set_aside_if_unreadable(&key, &f).unwrap(), None);
+        std::fs::write(&f, b"damaged").unwrap();
+        let rights = |p: &Path, m| std::fs::set_permissions(p, std::fs::Permissions::from_mode(m)).unwrap();
+        // The folder can't be changed, or not even looked into.
+        for m in [0o500, 0] {
+            rights(&d, m);
+            assert!(set_aside_if_unreadable(&key, &f).is_err());
+            rights(&d, 0o700);
+            assert_eq!(std::fs::read(&f).unwrap(), b"damaged");
+        }
+        let to = set_aside_if_unreadable(&key, &f).unwrap().unwrap();
+        assert!(!f.exists() && std::fs::read(to).unwrap() == b"damaged");
+        std::fs::remove_dir_all(&d).ok();
+    }
 }

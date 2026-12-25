@@ -690,5 +690,7 @@
 "Settings: some are back to what they were at the start. Check them.": "Instellingen: sommige staan weer zoals in het begin. Kijk ze na.",
 "Servers: some may be missing. Add them again.": "Servers: er kunnen er ontbreken. Voeg ze opnieuw toe.",
 "Retry sends it to {server}": "“Opnieuw proberen” stuurt het naar {server}",
-"This couldn't be saved. Is this phone's storage full?": "Dit kon niet worden opgeslagen. Is de opslag van deze telefoon vol?"
+"This couldn't be saved. Is this phone's storage full?": "Dit kon niet worden opgeslagen. Is de opslag van deze telefoon vol?",
+"An older copy that can't be opened couldn't be moved aside, so nothing was changed.": "Een oudere kopie die niet geopend kan worden, kon niet opzij gezet worden, dus er is niets veranderd.",
+"The server sent this change on to another address ({host}), so it wasn't carried out. Check the server address in PaperCtrl.": "De server stuurde deze wijziging door naar een ander adres ({host}), dus ze is niet uitgevoerd. Controleer het serveradres in PaperCtrl."
 }

@@ -49,6 +49,8 @@ pub enum Kind {
     TooManyRedirects,
     NoUploadTask,
     RedirectRefused,
+    /// A change that would have gone on as a GET; the detail is the host.
+    SentOn,
 }
 
 /// An answer from (or about) the server that the app understands. `detail` is the server's own
@@ -72,6 +74,7 @@ impl PaperlessError {
         let base = match self.kind {
             Kind::TooOld => return f("This server runs Paperless-ngx {v}, which is too old for PaperCtrl. Update it to a current version.", &[("v", &self.detail.clone().unwrap_or_else(|| "?".into()))]),
             Kind::ProxyLogin => return f("The address forwards to a sign-in page on {host} instead of to Paperless. If your reverse proxy protects Paperless with a login (Authelia, Authentik…), let the /api/ path through without it, or use the home-network address.", &[("host", &self.detail.clone().unwrap_or_else(|| "?".into()))]),
+            Kind::SentOn => return f("The server sent this change on to another address ({host}), so it wasn't carried out. Check the server address in PaperCtrl.", &[("host", &self.detail.clone().unwrap_or_else(|| "?".into()))]),
             Kind::Unreachable => t("Couldn't reach the server. Check the address, and that your phone can reach it (Wi-Fi, VPN)."),
             Kind::Tls => t("The secure connection failed, so nothing was sent. The server's certificate wasn't accepted."),
             Kind::CertChanged => t("The server's certificate has changed since you trusted it. Remove the server and add it again to check the new one."),
@@ -117,10 +120,31 @@ impl std::fmt::Display for RedirectBlocked {
 }
 impl std::error::Error for RedirectBlocked {}
 
+/// A change was answered with 301, 302 or 303: it would have gone on as a GET (to this host), and the "200 OK" of
+/// that would only say that the page is there.
+#[derive(Debug)]
+pub struct SentOn(String);
+impl std::fmt::Display for SentOn {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "change sent on to {}", self.0)
+    }
+}
+impl std::error::Error for SentOn {}
+
+/// An error of sending. A redirect that was refused is an answer of the server, so nothing tries again by itself.
+fn not_sent(e: reqwest::Error) -> anyhow::Error {
+    let e = anyhow::Error::from(e);
+    let c = classify(&e);
+    if matches!(c.kind, Kind::SentOn | Kind::RedirectRefused) { c.into() } else { e }
+}
+
 /// The error `e` as a PaperlessError: an answer the app understands, or a network failure.
 pub fn classify(e: &anyhow::Error) -> PaperlessError {
     if let Some(p) = e.downcast_ref::<PaperlessError>() {
         return p.clone();
+    }
+    if let Some(SentOn(host)) = e.chain().find_map(|c| c.downcast_ref::<SentOn>()) {
+        return PaperlessError::with(Kind::SentOn, Some(host.clone()), None);
     }
     let text: String = e.chain().map(|c| c.to_string()).collect::<Vec<_>>().join(" | ");
     if e.chain().any(|c| c.downcast_ref::<RedirectBlocked>().is_some()) || text.contains("redirect to another host blocked") {
@@ -216,17 +240,33 @@ pub fn same_server(base: &url::Url, url: &url::Url) -> bool {
     url.port_or_known_default() == base.port_or_known_default() || (!base_https && url_https)
 }
 
+/// Which redirects a client follows, on the same server.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Follow {
+    Nothing,
+    /// For what is read (GET).
+    Reads,
+    /// For everything else: only 307 and 308, which keep the change.
+    Changes,
+}
+
 /// An HTTP client for `base` that trusts the system's certificates plus `pin`, and refuses redirects
 /// that leave the server.
-pub fn http_client(base: &str, pin: Option<String>, follow: bool, read_timeout: u64) -> reqwest::Client {
+pub fn http_client(base: &str, pin: Option<String>, follow: Follow, read_timeout: u64) -> reqwest::Client {
     let parsed = url::Url::parse(base).ok();
-    let policy = if follow {
+    let policy = if follow != Follow::Nothing {
         reqwest::redirect::Policy::custom(move |attempt| {
             if attempt.previous().len() > 10 {
                 return attempt.error(RedirectBlocked);
             }
             match &parsed {
-                Some(b) if same_server(b, attempt.url()) => attempt.follow(),
+                Some(b) if same_server(b, attempt.url()) => {
+                    if follow == Follow::Changes && !matches!(attempt.status().as_u16(), 307 | 308) {
+                        let host = attempt.url().host_str().unwrap_or("").to_string();
+                        return attempt.error(SentOn(host));
+                    }
+                    attempt.follow()
+                }
                 _ => attempt.error(RedirectBlocked),
             }
         })
@@ -260,6 +300,8 @@ pub struct Client {
     pub server_id: String,
     http: reqwest::Client,
     slow: reqwest::Client,
+    changes: reqwest::Client,
+    slow_changes: reqwest::Client,
 }
 
 pub type Query<'a> = &'a [(&'a str, String)];
@@ -271,8 +313,10 @@ impl Client {
             token: token.to_string(),
             api_version,
             server_id: server_id.to_string(),
-            http: http_client(base, pin.clone(), true, 60),
-            slow: http_client(base, pin, true, 600),
+            http: http_client(base, pin.clone(), Follow::Reads, 60),
+            slow: http_client(base, pin.clone(), Follow::Reads, 600),
+            changes: http_client(base, pin.clone(), Follow::Changes, 60),
+            slow_changes: http_client(base, pin, Follow::Changes, 600),
         }
     }
 
@@ -294,13 +338,18 @@ impl Client {
 
     /// A request with the token and the API version.
     pub fn request(&self, method: reqwest::Method, url: url::Url, slow: bool) -> reqwest::RequestBuilder {
-        let c = if slow { &self.slow } else { &self.http };
+        let c = match (method == reqwest::Method::GET, slow) {
+            (true, false) => &self.http,
+            (true, true) => &self.slow,
+            (false, false) => &self.changes,
+            (false, true) => &self.slow_changes,
+        };
         c.request(method, url).header("Authorization", format!("Token {}", self.token)).header("Accept", self.accept())
     }
 
     /// Sends `req` and parses a successful JSON answer, or turns an error answer into a PaperlessError.
     pub async fn execute(&self, req: reqwest::RequestBuilder) -> Result<Value> {
-        let resp = req.send().await?;
+        let resp = req.send().await.map_err(not_sent)?;
         let code = resp.status().as_u16();
         let ok = resp.status().is_success();
         let text = resp.text().await?;
@@ -379,5 +428,54 @@ impl Client {
 
     pub fn share_url(&self, slug: &str) -> String {
         format!("{}share/{slug}", self.base)
+    }
+}
+
+#[cfg(test)]
+mod redirect_tests {
+    use super::*;
+    use std::sync::{Arc, Mutex};
+
+    /// A server on this computer that sends "/api/old" on to "/api/new" with `status` and says yes there; and the
+    /// requests it got.
+    fn moved(status: u16) -> (Client, Arc<Mutex<Vec<String>>>) {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let (at, seen) = (l.local_addr().unwrap(), Arc::new(Mutex::new(vec![])));
+        let log = seen.clone();
+        std::thread::spawn(move || {
+            for mut c in l.incoming().flatten() {
+                let mut b = [0u8; 4096];
+                let n = c.read(&mut b).unwrap_or(0);
+                let line = String::from_utf8_lossy(&b[..n]).lines().next().unwrap_or("").replace(" HTTP/1.1", "");
+                let head = if line.ends_with("/old") { format!("{status} Moved\r\nLocation: /api/new") } else { "200 OK".into() };
+                log.lock().unwrap().push(line);
+                let _ = write!(c, "HTTP/1.1 {head}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            }
+        });
+        (Client::new("s", &format!("http://{at}/"), "t", 9, None), seen)
+    }
+
+    #[tokio::test]
+    async fn a_change_that_would_go_on_as_a_get_isnt_done() {
+        use reqwest::Method;
+        for status in [301, 302, 303] {
+            for (m, slow) in [(Method::DELETE, false), (Method::POST, false), (Method::POST, true), (Method::PATCH, false)] {
+                let (c, seen) = moved(status);
+                let e = c.execute(c.request(m.clone(), c.url("old", &[]), slow)).await.unwrap_err();
+                assert_eq!(classify(&e).kind, Kind::SentOn, "{status} {m}: {e:?}");
+                assert!(humanize(&e).contains("(127.0.0.1), so it wasn't carried out"));
+                // The queue doesn't take it for a server that is away, which it would try again by itself.
+                assert!(!is_unreachable(&e));
+                // Sent once, and nothing went on.
+                assert_eq!(*seen.lock().unwrap(), [format!("{m} /api/old")]);
+            }
+        }
+        // With 307 and 308 the change itself goes on, and what is only read may always go on.
+        for (status, m) in [(307, Method::DELETE), (308, Method::POST), (302, Method::GET)] {
+            let (c, seen) = moved(status);
+            assert!(c.execute(c.request(m.clone(), c.url("old", &[]), false)).await.is_ok());
+            assert_eq!(*seen.lock().unwrap(), [format!("{m} /api/old"), format!("{m} /api/new")]);
+        }
     }
 }

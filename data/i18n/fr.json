@@ -690,5 +690,7 @@
 "Settings: some are back to what they were at the start. Check them.": "Paramètres : certains sont revenus à leur valeur de départ. Vérifiez-les.",
 "Servers: some may be missing. Add them again.": "Serveurs : il peut en manquer. Ajoutez-les de nouveau.",
 "Retry sends it to {server}": "« Réessayer » l'envoie à {server}",
-"This couldn't be saved. Is this phone's storage full?": "Cela n'a pas pu être enregistré. Le stockage de ce téléphone est-il plein ?"
+"This couldn't be saved. Is this phone's storage full?": "Cela n'a pas pu être enregistré. Le stockage de ce téléphone est-il plein ?",
+"An older copy that can't be opened couldn't be moved aside, so nothing was changed.": "Une copie plus ancienne, impossible à ouvrir, n'a pas pu être mise de côté : rien n'a été modifié.",
+"The server sent this change on to another address ({host}), so it wasn't carried out. Check the server address in PaperCtrl.": "Le serveur a renvoyé cette modification vers une autre adresse ({host}), elle n'a donc pas été effectuée. Vérifiez l'adresse du serveur dans PaperCtrl."
 }

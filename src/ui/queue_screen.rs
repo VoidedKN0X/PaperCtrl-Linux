@@ -97,6 +97,8 @@ fn card(win: &Window, i: &Item, many_servers: bool) -> gtk::Box {
     w.set_valign(gtk::Align::Center);
     w.set_hexpand(true);
     badge.append(&w);
+    // (Its picture asks for the room; the tile keeps its size.)
+    badge.set_hexpand(false);
     top.append(&badge);
     let col = gtk::Box::new(gtk::Orientation::Vertical, 2);
     col.set_hexpand(true);

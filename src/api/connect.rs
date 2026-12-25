@@ -135,7 +135,7 @@ async fn probe(base: &str, pins: &HashMap<String, String>, allow_http_fallback: 
     let mut current = base.to_string();
     for _ in 0..4 {
         let url = api_url(&current, PROBE)?;
-        let http = http_client(&current, pin_for(pins, &current), false, 30);
+        let http = http_client(&current, pin_for(pins, &current), super::Follow::Nothing, 30);
         let resp = match http.get(url.clone()).header("Accept", "application/json").send().await {
             Ok(r) => r,
             Err(e) => {
@@ -200,7 +200,7 @@ async fn probe(base: &str, pins: &HashMap<String, String>, allow_http_fallback: 
 }
 
 async fn fetch_token(base: &str, pins: &HashMap<String, String>, username: &str, password: &str, code: Option<&str>) -> Result<String> {
-    let http = http_client(base, pin_for(pins, base), true, 30);
+    let http = http_client(base, pin_for(pins, base), super::Follow::Changes, 30);
     let mut form: Vec<(&str, String)> = vec![("username", username.trim().to_string()), ("password", password.to_string())];
     if let Some(c) = code.map(str::trim).filter(|c| !c.is_empty()) {
         form.push(("code", c.to_string()));
@@ -228,7 +228,7 @@ async fn fetch_token(base: &str, pins: &HashMap<String, String>, username: &str,
 /// Signed-in request without an API version, so any Paperless answers; its version headers then say
 /// which API versions it speaks (they're only sent to signed-in users).
 async fn who_am_i(base: &str, token: &str, pins: &HashMap<String, String>) -> Result<Connected> {
-    let http = http_client(base, pin_for(pins, base), true, 30);
+    let http = http_client(base, pin_for(pins, base), super::Follow::Reads, 30);
     let url = api_url(base, "ui_settings/")?;
     let resp = http.get(url.clone()).header("Authorization", format!("Token {token}")).header("Accept", "application/json").send().await?;
     let status = resp.status().as_u16();

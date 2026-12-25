@@ -268,6 +268,7 @@ impl Model {
                 Err(e) => match e.downcast_ref::<files::KeepError>() {
                     Some(files::KeepError::TooLarge) => me.toast(t("This document is too large to keep on the phone (the limit is 32 MB).")),
                     Some(files::KeepError::NoKey) => me.toast(t("The phone couldn't encrypt the document, so it wasn't kept.")),
+                    Some(files::KeepError::InTheWay) => me.toast(t("An older copy that can't be opened couldn't be moved aside, so nothing was changed.")),
                     None => me.toast(&crate::api::humanize(&e)),
                 },
             }

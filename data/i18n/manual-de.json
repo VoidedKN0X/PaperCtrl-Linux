@@ -43,5 +43,7 @@
 "Settings: some are back to what they were at the start. Check them.": "Einstellungen: Einige sind wieder wie am Anfang. Prüfe sie.",
 "Servers: some may be missing. Add them again.": "Server: Einige können fehlen. Füge sie wieder hinzu.",
 "Retry sends it to {server}": "„Wiederholen“ sendet es an {server}",
-"This couldn't be saved. Is this phone's storage full?": "Das konnte nicht gespeichert werden. Ist der Speicher dieses Telefons voll?"
+"This couldn't be saved. Is this phone's storage full?": "Das konnte nicht gespeichert werden. Ist der Speicher dieses Telefons voll?",
+"An older copy that can't be opened couldn't be moved aside, so nothing was changed.": "Eine ältere Kopie, die sich nicht öffnen lässt, konnte nicht beiseitegelegt werden, deshalb wurde nichts geändert.",
+"The server sent this change on to another address ({host}), so it wasn't carried out. Check the server address in PaperCtrl.": "Der Server hat diese Änderung an eine andere Adresse ({host}) weitergeleitet, deshalb wurde sie nicht ausgeführt. Prüfe die Serveradresse in PaperCtrl."
 }

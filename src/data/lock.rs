@@ -75,9 +75,9 @@ impl Record for State {
 
 /// lock.json (lockstate.rs).
 static FILE: LazyLock<LockFile<State>> = LazyLock::new(|| {
-    // Data from before: files that every version made.
-    let dir = crate::data::prefs::dir();
-    let used = ["settings.json", "servers.json"].iter().any(|f| dir.join(f).symlink_metadata().is_ok());
+    // Data from before: anything else in the app's own folders.
+    let others = |d: std::fs::ReadDir| d.flatten().any(|e| !e.file_name().to_string_lossy().starts_with("lock.json"));
+    let used = [gtk::glib::user_config_dir(), gtk::glib::user_data_dir()].iter().any(|d| std::fs::read_dir(d.join("paperctrl")).is_ok_and(others));
     LockFile::new(path(), None, used, elapsed, boot_id)
 });
 
