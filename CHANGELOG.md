@@ -4,6 +4,10 @@ What changed in each release of PaperCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.PaperCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.19 (2026-12-25)
+
+A document that waits in the upload queue is only removed from the phone when it was sent. A file or folder of the queue that can't be read stays where it is and comes back into the list when it can be read again. When the server sends an upload or another change on to another address, PaperCtrl no longer takes that for done: it says that the change wasn't carried out and to check the server address. An upload refused like that keeps its document, isn't sent again by itself, and has a Retry button. A document kept offline is no longer written over when the older one couldn't be set aside. The tick in a finished row of the upload queue has a square box again. Seen on a Fairphone 6 with made-up files and a test server: the unreadable file and folder staying and coming back, the refused upload with its message, and Retry sending it. The offline document was only tried in an automatic test, and the box around the tick was not looked at on the phone yet.
+
 ## v1.0.18 (2026-12-25)
 
 Documents waiting to be uploaded are no longer lost when their list is damaged: they come back in the upload queue, and nothing is sent before you say so. Damaged settings, lock and server files no longer count as empty: they are kept under another name, you are told once, and the app lock stays on. A server that couldn't be removed because nothing could be saved stays, and PaperCtrl says so. A document that had arrived although the answer got lost is no longer called failed. The app lock now covers open menus and dialogs too, and the scanner's camera stops behind it.
