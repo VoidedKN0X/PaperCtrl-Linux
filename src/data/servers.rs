@@ -423,7 +423,7 @@ mod tests {
 
     #[test]
     fn a_server_that_can_not_be_removed_stays() {
-        assert!(path().starts_with(std::env::temp_dir()) || std::env::var("XDG_CONFIG_HOME").is_ok_and(|x| x.contains("ut-home")), "only in a test folder");
+        assert!(path().starts_with(std::env::temp_dir()), "only in a test folder");
         std::fs::create_dir_all(path().parent().unwrap()).unwrap();
         persist(&[Server { id: "a".into(), ..Default::default() }]).unwrap();
         // (Something in the way that nobody can write over.)

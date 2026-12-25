@@ -707,7 +707,7 @@ mod tests {
     fn waiting_files_survive_a_damaged_list() {
         let _one = FOLDER.lock().unwrap_or_else(|e| e.into_inner());
         let d = dir();
-        assert!(d.starts_with(std::env::temp_dir()) || std::env::var("XDG_DATA_HOME").is_ok_and(|x| x.contains("ut-home")), "only in a test folder");
+        assert!(d.starts_with(std::env::temp_dir()), "only in a test folder");
         let _ = std::fs::remove_dir_all(&d);
         for (id, start) in [("a", &b"%PDF-1.4"[..]), ("b", &[0xFF, 0xD8, 0xFF, 0xE0]), ("known", b"%PDF-1.4")] {
             std::fs::create_dir_all(d.join(id)).unwrap();
@@ -736,7 +736,7 @@ mod tests {
     fn a_damaged_sealed_list_or_another_key() {
         let _one = FOLDER.lock().unwrap_or_else(|e| e.into_inner());
         let d = dir();
-        assert!(d.starts_with(std::env::temp_dir()) || std::env::var("XDG_DATA_HOME").is_ok_and(|x| x.contains("ut-home")), "only in a test folder");
+        assert!(d.starts_with(std::env::temp_dir()), "only in a test folder");
         let _ = std::fs::remove_dir_all(&d);
         let (key, other) = ([7u8; 32], [8u8; 32]);
         let good = sealed::seal(&key, b"[]");

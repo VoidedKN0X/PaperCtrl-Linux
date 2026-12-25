@@ -119,17 +119,24 @@ impl Prefs {
 }
 
 pub fn dir() -> PathBuf {
-    gtk::glib::user_config_dir().join("paperctrl")
+    base(gtk::glib::user_config_dir(), "config").join("paperctrl")
+}
+
+fn base(_own: PathBuf, _kind: &str) -> PathBuf {
+    // The unit tests have a folder of their own, on any machine.
+    #[cfg(test)]
+    let _own = std::env::temp_dir().join(format!("paperctrl-tests-{}", std::process::id())).join(_kind);
+    _own
 }
 
 /// App-private data that isn't settings: the upload queue, scans, kept documents, list caches.
 pub fn data_dir() -> PathBuf {
-    gtk::glib::user_data_dir().join("paperctrl")
+    base(gtk::glib::user_data_dir(), "data").join("paperctrl")
 }
 
 /// Viewed documents (deleted on start and when the app lock locks).
 pub fn cache_dir() -> PathBuf {
-    gtk::glib::user_cache_dir().join("paperctrl")
+    base(gtk::glib::user_cache_dir(), "cache").join("paperctrl")
 }
 
 pub fn path() -> PathBuf {
