@@ -6,6 +6,7 @@
 //! The token only goes to the server's own address: a redirect that leaves the server (another host,
 //! another port, or from https down to plain http) is refused before anything is sent there.
 
+pub mod dial;
 pub mod connect;
 pub mod docs;
 pub mod models;

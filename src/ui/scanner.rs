@@ -278,9 +278,15 @@ pub fn open(win: &Window, retake: Option<String>) {
             }
         });
     }
-    let started = camera::start(1600, 1200, true, false, move |f| {
-        let _ = tx.try_send(f);
-    }, |_| {});
+    let film = move || {
+        let tx = tx.clone();
+        camera::start(1600, 1200, true, false, move |f| {
+            let _ = tx.try_send(f);
+        }, |_| {})
+    };
+    let started = film();
+    // Gone with the page, and with it the task that shows the pictures.
+    let film = Rc::new(RefCell::new(Some(film)));
     match started {
         Some(c) => {
             cam.replace(Some(c));
@@ -336,9 +342,28 @@ pub fn open(win: &Window, retake: Option<String>) {
             });
         });
     }
+    // The lock over it: camera and torch stop, and the camera films again after unlocking.
+    {
+        let (c, c2, held) = (cam.clone(), cam.clone(), Rc::new(Cell::new(false)));
+        let held2 = held.clone();
+        let f2 = film.clone();
+        crate::ui::covered::watch(
+            &page,
+            move || {
+                held.set(c.borrow_mut().take().is_some());
+                camera::set_torch(false);
+            },
+            move || {
+                if held2.take() {
+                    c2.replace(f2.borrow().as_ref().and_then(|f| f()));
+                }
+            },
+        );
+    }
     // The camera and the torch stop when the scanner goes.
     page.connect_hidden(move |_| {
         cam.borrow_mut().take();
+        film.borrow_mut().take();
         camera::set_torch(false);
     });
     win.push(&page);

@@ -6,6 +6,8 @@ pub mod document;
 pub mod documents;
 pub mod home;
 pub mod inbox;
+pub mod cover;
+pub mod covered;
 pub mod lock;
 pub mod meta;
 pub mod organise;
