@@ -30,6 +30,7 @@ mod api;
 mod nethost;
 mod data;
 mod fmt;
+mod haptic;
 mod i18n;
 mod intact;
 mod i18n_keys;
@@ -60,15 +61,7 @@ pub fn app_id() -> &'static str {
 
 /// A short tick through feedbackd, as Android's haptic feedback ("button-pressed", "button-released").
 pub fn haptic(event: &'static str) {
-    let send = move |p: &gio::DBusProxy| {
-        let hints = gtk::glib::VariantDict::new(None).end();
-        p.call("TriggerFeedback", Some(&(app_id(), event, hints, -1i32).to_variant()), gio::DBusCallFlags::NONE, 1000, gio::Cancellable::NONE, |_| {});
-    };
-    gio::DBusProxy::for_bus(gio::BusType::Session, gio::DBusProxyFlags::DO_NOT_LOAD_PROPERTIES | gio::DBusProxyFlags::DO_NOT_CONNECT_SIGNALS, None, "org.sigxcpu.Feedback", "/org/sigxcpu/Feedback", "org.sigxcpu.Feedback", gio::Cancellable::NONE, move |r| {
-        if let Ok(p) = r {
-            send(&p);
-        }
-    });
+    crate::haptic::haptic(crate::app_id(), event);
 }
 
 fn main() -> gtk::glib::ExitCode {
