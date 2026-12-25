@@ -31,7 +31,7 @@ fn status_text(i: &Item) -> String {
         Status::Waiting => i.message.clone().unwrap_or_else(|| t("Waiting to upload").into()),
         Status::Uploading => f("Uploading, {n}%", &[("n", &((i.progress * 100.0) as i64))]),
         Status::Consuming => i.message.clone().unwrap_or_else(|| t("Paperless is processing it").into()),
-        Status::Done => t("Added to Paperless").into(),
+        Status::Done => i.message.clone().unwrap_or_else(|| t("Added to Paperless").into()),
         Status::Failed => i.message.clone().unwrap_or_else(|| t("Failed").into()),
     }
 }

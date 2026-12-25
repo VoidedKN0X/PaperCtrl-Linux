@@ -412,6 +412,25 @@ pub struct TaskStatus {
     pub document_id: Option<i64>,
     pub message: Option<String>,
     pub duplicate_of: Option<String>,
+    /// The document this file is a copy of is in Paperless' trash.
+    pub in_trash: bool,
+}
+
+impl TaskStatus {
+    /// It wasn't added because Paperless has this very file already, and not in its trash. Holds the number
+    /// of that document when it's known.
+    pub fn already_there(&self) -> Option<Option<i64>> {
+        if self.state != TaskState::Failure || self.in_trash {
+            return None;
+        }
+        if let Some(d) = &self.duplicate_of {
+            return Some(d.parse().ok());
+        }
+        // Paperless 2: "Not consuming a.pdf: It is a duplicate of Some title (#12)."
+        let m = self.message.as_deref()?;
+        let (_, rest) = m.split_once("It is a duplicate of ")?;
+        Some(rest.rsplit_once("(#").and_then(|(_, n)| n.split(')').next()).and_then(|n| n.parse().ok()))
+    }
 }
 
 fn s(v: &Value, k: &str) -> Option<String> {
@@ -440,7 +459,8 @@ pub fn parse_task(t: &Value) -> TaskStatus {
     let reason = data.and_then(|d| s(d, "error_message").or_else(|| s(d, "reason")));
     let duplicate_of = if reason.is_none() { data.and_then(|d| s(d, "duplicate_of")) } else { None };
     let message = reason.or_else(|| if duplicate_of.is_none() { s(t, "result") } else { None });
-    TaskStatus { state, document_id: doc_id, message: message.map(|m| m.chars().take(500).collect()), duplicate_of }
+    let in_trash = data.and_then(|d| d.get("duplicate_in_trash")).and_then(|b| b.as_bool()).unwrap_or(false) || message.as_deref().is_some_and(|m| m.contains("is in the trash"));
+    TaskStatus { state, document_id: doc_id, message: message.map(|m| m.chars().take(500).collect()), duplicate_of, in_trash }
 }
 
 /// A consume task that failed and that nobody has dismissed yet.
@@ -671,6 +691,20 @@ mod tests {
         assert_eq!(parse_task(&t).duplicate_of.as_deref(), Some("12"));
         let t = serde_json::json!({"status": "SUCCESS", "related_document": "42"});
         assert_eq!(parse_task(&t).document_id, Some(42));
+    }
+
+    #[test]
+    fn already_in_paperless() {
+        let failed = |v: Value| parse_task(&serde_json::json!({"status": "FAILURE", "result": v})).already_there();
+        assert_eq!(failed("a.pdf: Not consuming a.pdf: It is a duplicate of Bill (#3) of May (#12).".into()), Some(Some(12)));
+        assert_eq!(failed("Not consuming a.pdf: It is a duplicate of Bill (#12). Note: existing document is in the trash.".into()), None);
+        assert_eq!(failed("Not consuming a.pdf: It is a duplicate of Bill".into()), Some(None));
+        assert_eq!(failed("boom".into()), None);
+        let new = |d: Value| parse_task(&serde_json::json!({"status": "failure", "result_data": d})).already_there();
+        assert_eq!(new(serde_json::json!({"duplicate_of": 12})), Some(Some(12)));
+        assert_eq!(new(serde_json::json!({"duplicate_of": 12, "duplicate_in_trash": true})), None);
+        let ok = parse_task(&serde_json::json!({"status": "success", "result_data": {"duplicate_of": 12, "document_id": 13}}));
+        assert_eq!((ok.already_there(), ok.document_id), (None, Some(13)));
     }
 
     #[test]

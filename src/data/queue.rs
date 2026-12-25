@@ -55,6 +55,12 @@ pub struct Item {
     /// Paperless' explanation when it failed, or why the app is waiting.
     #[serde(default)]
     pub message: Option<String>,
+    /// Sending has started and no answer has come yet.
+    #[serde(default)]
+    pub begun: bool,
+    /// An earlier try broke off while sending: Paperless may have the file already.
+    #[serde(default)]
+    pub maybe_there: bool,
     pub created_at: i64,
     pub updated_at: i64,
 }
@@ -316,6 +322,8 @@ pub fn enqueue(server_id: &str, file: &std::path::Path, file_name: &str, mime: &
         document_id: None,
         document_title: None,
         message: None,
+        begun: false,
+        maybe_there: false,
         created_at: now(),
         updated_at: now(),
     };
@@ -473,6 +481,8 @@ async fn work(id: &str) -> Next {
             i.status = Status::Uploading;
             i.progress = 0.0;
             i.message = None;
+            i.maybe_there |= i.begun;
+            i.begun = true;
         }) else {
             return Next::Done;
         };
@@ -499,9 +509,14 @@ async fn work(id: &str) -> Next {
             .await;
         let task = match r {
             Ok(t) => t,
-            Err(e) => return handle_error(&item, e),
+            Err(e) => {
+                // Nothing left the phone (no connection): this try can't have arrived.
+                update(id, |i| i.begun = i.progress > 0.0);
+                return handle_error(&item, e);
+            }
         };
         let Some(i) = update(id, |i| {
+            i.begun = false;
             i.status = Status::Consuming;
             i.task_id = Some(task);
             i.progress = 1.0;
@@ -525,8 +540,10 @@ async fn follow(client: &crate::api::Client, start: Item) -> Next {
             Err(e) => return handle_error(&start, e),
         };
         match status.as_ref().map(|s| s.state) {
-            Some(TaskState::Success) => {
-                let doc = status.and_then(|s| s.document_id);
+            Some(st) if st == TaskState::Success || (start.maybe_there && status.as_ref().is_some_and(|s| s.already_there().is_some())) => {
+                // A lost answer: the file was sent once more, and Paperless had it from the first time.
+                let there = status.as_ref().and_then(|s| s.already_there());
+                let doc = there.unwrap_or_else(|| status.as_ref().and_then(|s| s.document_id));
                 let title = match doc {
                     Some(d) => client.document_title(d).await,
                     None => None,
@@ -536,7 +553,7 @@ async fn follow(client: &crate::api::Client, start: Item) -> Next {
                     i.document_id = doc;
                     i.document_title = title.clone();
                     i.progress = 1.0;
-                    i.message = None;
+                    i.message = there.map(|_| t("Paperless already had it: the first try had arrived.").into());
                 })
                 .unwrap_or(start.clone());
                 // Scans and shared files don't linger on the phone once Paperless has them.
