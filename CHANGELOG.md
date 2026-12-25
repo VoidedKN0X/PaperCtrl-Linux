@@ -4,6 +4,10 @@ What changed in each release of PaperCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.PaperCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.20 (2026-12-25)
+
+The keys of the PIN page stay in place while its text changes; at large text, taps could miss. New: short vibrations on tabs, switches and PIN keys, and a firmer one for a wrong PIN, in the same places as on Android. They follow the phone's own feedback setting. Fingerprint not tried.
+
 ## v1.0.19 (2026-12-25)
 
 A document that waits in the upload queue is only removed from the phone when it was sent. A file or folder of the queue that can't be read stays where it is and comes back into the list when it can be read again. When the server sends an upload or another change on to another address, PaperCtrl no longer takes that for done: it says that the change wasn't carried out and to check the server address. An upload refused like that keeps its document, isn't sent again by itself, and has a Retry button. A document kept offline is no longer written over when the older one couldn't be set aside. The tick in a finished row of the upload queue has a square box again. Seen on a Fairphone 6 with made-up files and a test server: the unreadable file and folder staying and coming back, the refused upload with its message, and Retry sending it. The offline document was only tried in an automatic test, and the box around the tick was not looked at on the phone yet.
