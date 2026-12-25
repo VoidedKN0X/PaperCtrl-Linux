@@ -118,7 +118,13 @@ pub fn path() -> std::path::PathBuf {
 }
 
 fn read_list() -> Vec<Server> {
-    crate::intact::load(&path())
+    usable(crate::intact::load(&path()))
+}
+
+/// Of a damaged row there may be too little left to be a server.
+fn usable(mut list: Vec<Server>) -> Vec<Server> {
+    list.retain(|s| !s.id.is_empty() && !s.url.is_empty());
+    list
 }
 
 pub fn all() -> Vec<Server> {
@@ -406,6 +412,13 @@ mod tests {
         write_list(&f, &two[..1]).unwrap();
         assert_eq!(crate::intact::load::<Vec<Server>>(&f), two[..1]);
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// Of a damaged row there is nothing left that could be shown or taken for the server in use.
+    #[test]
+    fn a_damaged_row_is_no_server() {
+        let l: Vec<Server> = vec![serde_json::from_str("{}").unwrap(), Server { id: "a".into(), url: "https://example.org/".into(), ..Default::default() }];
+        assert_eq!(usable(l).iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["a"]);
     }
 
     #[test]
