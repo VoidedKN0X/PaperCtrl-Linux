@@ -4,6 +4,10 @@ What changed in each release of PaperCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.PaperCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.21 (2026-12-26)
+
+Another app could bring up the page that sets a new PIN while the app lock was on; it can't any more (found by reading the code). Of the pages asked for while PaperCtrl is locked, only the last one opens after unlocking; files you share meanwhile wait together on the upload page. When a change went out and no answer came, PaperCtrl no longer says that it couldn't reach the server, but that it isn't known whether it was done, so check first before you do it again. A note that couldn't be sent goes back into its field; before, its text was lost. When something can't be saved, for example because the phone's storage is full, PaperCtrl says so, also for the upload queue and the pages of a scan. Turning on "Unlock with fingerprint" asks for your PIN first. The PIN pages in Settings have a back button, and leaving one while the PIN is being checked no longer turns anything on or off afterwards. Checked with a stand-in server and a stand-in fingerprint reader on the phone; a real Paperless server and a real finger haven't been tried.
+
 ## v1.0.20 (2026-12-25)
 
 The keys of the PIN page stay in place while its text changes; at large text, taps could miss. New: short vibrations on tabs, switches and PIN keys, and a firmer one for a wrong PIN, in the same places as on Android. They follow the phone's own feedback setting. Fingerprint not tried.
