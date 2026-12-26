@@ -91,6 +91,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.22" date="2026-12-26">
+      <description>
+        <p>When this phone's keyring is slow to answer, PaperCtrl's window comes first and says what it waits for; it goes on by itself as soon as the keyring answers. Before, no window came until then. Files you share to PaperCtrl are copied into the app first: these copies are now deleted as soon as you leave the upload page. Before, they stayed until the next start (found by reading the code). Sharing the same file twice while PaperCtrl is locked keeps its place in the list. A setting you change now counts everywhere in the app at once, and saving your settings to a file that exists already no longer leaves a cut-off file when the phone's storage is full. When the app lock came on while "Turn off app lock" was still waiting for this phone's keyring, the lock could go off anyway; now it stays on (found by reading the code). Checked with a stand-in server on a Fairphone 6 and on a PC with the phone's system; full storage was tried on the PC only, and a real Paperless server hasn't been tried.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/PaperCtrl-Linux/releases/tag/v1.0.22</url>
+    </release>
     <release version="1.0.21" date="2026-12-26">
       <description>
         <p>Another app could bring up the page that sets a new PIN while the app lock was on; it can't any more (found by reading the code). Of the pages asked for while PaperCtrl is locked, only the last one opens after unlocking; files you share meanwhile wait together on the upload page. When a change went out and no answer came, PaperCtrl no longer says that it couldn't reach the server, but that it isn't known whether it was done, so check first before you do it again. A note that couldn't be sent goes back into its field; before, its text was lost. When something can't be saved, for example because the phone's storage is full, PaperCtrl says so, also for the upload queue and the pages of a scan. Turning on "Unlock with fingerprint" asks for your PIN first. The PIN pages in Settings have a back button, and leaving one while the PIN is being checked no longer turns anything on or off afterwards. Checked with a stand-in server and a stand-in fingerprint reader on the phone; a real Paperless server and a real finger haven't been tried.</p>
