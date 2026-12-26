@@ -692,5 +692,6 @@
 "Retry sends it to {server}": "„Wiederholen“ sendet es an {server}",
 "This couldn't be saved. Is this phone's storage full?": "Das konnte nicht gespeichert werden. Ist der Speicher dieses Telefons voll?",
 "An older copy that can't be opened couldn't be moved aside, so nothing was changed.": "Eine ältere Kopie, die sich nicht öffnen lässt, konnte nicht beiseitegelegt werden, deshalb wurde nichts geändert.",
-"The server sent this change on to another address ({host}), so it wasn't carried out. Check the server address in PaperCtrl.": "Der Server hat diese Änderung an eine andere Adresse ({host}) weitergeleitet, deshalb wurde sie nicht ausgeführt. Prüfe die Serveradresse in PaperCtrl."
+"The server sent this change on to another address ({host}), so it wasn't carried out. Check the server address in PaperCtrl.": "Der Server hat diese Änderung an eine andere Adresse ({host}) weitergeleitet, deshalb wurde sie nicht ausgeführt. Prüfe die Serveradresse in PaperCtrl.",
+"The server didn't answer, so it isn't known whether this was done. Check first before you do it again.": "Der Server hat nicht geantwortet. Es ist nicht bekannt, ob dies ausgeführt wurde. Prüfe es, bevor du es wiederholst."
 }

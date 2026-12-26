@@ -51,6 +51,8 @@ pub enum Kind {
     RedirectRefused,
     /// A change that would have gone on as a GET; the detail is the host.
     SentOn,
+    /// A change went out and no answer came: it may have been carried out.
+    NoAnswer,
 }
 
 /// An answer from (or about) the server that the app understands. `detail` is the server's own
@@ -78,6 +80,7 @@ impl PaperlessError {
             Kind::Unreachable => t("Couldn't reach the server. Check the address, and that your phone can reach it (Wi-Fi, VPN)."),
             Kind::Tls => t("The secure connection failed, so nothing was sent. The server's certificate wasn't accepted."),
             Kind::CertChanged => t("The server's certificate has changed since you trusted it. Remove the server and add it again to check the new one."),
+            Kind::NoAnswer => t("The server didn't answer, so it isn't known whether this was done. Check first before you do it again."),
             Kind::BadCredentials => t("Wrong username or password."),
             Kind::BadToken => t("The server didn't accept the token. It may have been deleted or replaced; sign in again."),
             Kind::MfaRequired => t("This account uses two-factor authentication. Enter the code from your authenticator app."),
@@ -136,6 +139,12 @@ fn not_sent(e: reqwest::Error) -> anyhow::Error {
     let e = anyhow::Error::from(e);
     let c = classify(&e);
     if matches!(c.kind, Kind::SentOn | Kind::RedirectRefused) { c.into() } else { e }
+}
+
+/// What a failed change means: only a connection that couldn't be made says that it wasn't carried out.
+fn of_change(e: anyhow::Error) -> anyhow::Error {
+    let unknown = e.downcast_ref::<reqwest::Error>().is_some_and(|e| !e.is_connect() && !e.is_redirect() && !e.is_builder());
+    if unknown { PaperlessError::new(Kind::NoAnswer).into() } else { e }
 }
 
 /// The error `e` as a PaperlessError: an answer the app understands, or a network failure.
@@ -362,20 +371,25 @@ impl Client {
         Err(error_for(code, &text).into())
     }
 
+    /// [execute] for a change. (The upload queue has its own way: it asks Paperless whether the file is there.)
+    pub async fn change(&self, req: reqwest::RequestBuilder) -> Result<Value> {
+        self.execute(req).await.map_err(of_change)
+    }
+
     pub async fn get(&self, path: &str, query: Query<'_>) -> Result<Value> {
         self.execute(self.request(reqwest::Method::GET, self.url(path, query), false)).await
     }
 
     pub async fn post(&self, path: &str, body: &Value) -> Result<Value> {
-        self.execute(self.request(reqwest::Method::POST, self.url(path, &[]), false).json(body)).await
+        self.change(self.request(reqwest::Method::POST, self.url(path, &[]), false).json(body)).await
     }
 
     pub async fn patch(&self, path: &str, body: &Value) -> Result<Value> {
-        self.execute(self.request(reqwest::Method::PATCH, self.url(path, &[]), false).json(body)).await
+        self.change(self.request(reqwest::Method::PATCH, self.url(path, &[]), false).json(body)).await
     }
 
     pub async fn delete(&self, path: &str) -> Result<Value> {
-        self.execute(self.request(reqwest::Method::DELETE, self.url(path, &[]), false)).await
+        self.change(self.request(reqwest::Method::DELETE, self.url(path, &[]), false)).await
     }
 
     /// Downloads `url` (an API URL) into `target`, reporting 0..1 to `progress`. Written to a ".part"
@@ -428,6 +442,47 @@ impl Client {
 
     pub fn share_url(&self, slug: &str) -> String {
         format!("{}share/{slug}", self.base)
+    }
+}
+
+#[cfg(test)]
+mod no_answer_tests {
+    use super::*;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    #[tokio::test]
+    async fn a_change_without_an_answer_is_unknown_and_goes_out_once() {
+        use std::io::{Read, Write};
+        // (Nothing at all, and an answer that breaks off.)
+        for answer in ["", "HTTP/1.1 200 OK\r\nContent-Length: 90\r\n\r\n{\"id\""] {
+            let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let (at, n) = (l.local_addr().unwrap(), Arc::new(AtomicU32::new(0)));
+            let n2 = n.clone();
+            std::thread::spawn(move || {
+                for mut c in l.incoming().flatten() {
+                    let (mut all, mut b) = (Vec::<u8>::new(), [0u8; 4096]);
+                    while !all.windows(4).any(|w| w == b"\r\n\r\n") {
+                        match c.read(&mut b) {
+                            Ok(k @ 1..) => all.extend(&b[..k]),
+                            _ => break,
+                        }
+                    }
+                    n2.fetch_add(1, Ordering::SeqCst);
+                    let _ = c.write_all(answer.as_bytes());
+                }
+            });
+            let c = Client::new("s", &format!("http://{at}/"), "t", 9, None);
+            for e in [c.post("trash/", &Value::Null).await, c.delete("documents/1/").await] {
+                assert_eq!(classify(&e.unwrap_err()).kind, Kind::NoAnswer, "{answer}");
+            }
+            assert_eq!(n.load(Ordering::SeqCst), 2);
+            assert_eq!(classify(&c.get("documents/", &[]).await.unwrap_err()).kind, Kind::Unreachable);
+        }
+        // Nobody there: it never went out.
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+        let c = Client::new("s", &format!("http://{closed}/"), "t", 9, None);
+        assert_eq!(classify(&c.delete("documents/1/").await.unwrap_err()).kind, Kind::Unreachable);
     }
 }
 

@@ -160,7 +160,7 @@ fn changed() {
 
 fn write_index(list: &[Item]) {
     if let Ok(j) = serde_json::to_vec(list) {
-        let _ = sealed::write(sealed::key(true).as_ref(), &index(), &j);
+        crate::saved::tell(sealed::write(sealed::key(true).as_ref(), &index(), &j));
     }
 }
 

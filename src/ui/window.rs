@@ -22,7 +22,8 @@ struct Inner {
     /// The id of the server the tabs were built for.
     built_for: RefCell<String>,
     /// What a notification, shortcut or share asked for, opened once the app is unlocked.
-    pending: RefCell<Vec<String>>,
+    /// A page asked for while locked. Only the last one: any program can ask, and as often as it likes.
+    pending: RefCell<Option<String>>,
     pending_files: RefCell<Vec<gtk::gio::File>>,
     started: Cell<bool>,
     /// The tabs were built while PaperCtrl was locked (without a session): built again after unlocking.
@@ -31,6 +32,18 @@ struct Inner {
 
 thread_local! {
     static CURRENT: RefCell<Option<Window>> = const { RefCell::new(None) };
+}
+
+/// The most files that wait for the unlock.
+const SHARED_MOST: usize = 50;
+
+/// Adds `more` to `kept`: each only once, and at most the newest [SHARED_MOST].
+fn keep_together<T>(kept: &mut Vec<T>, more: Vec<T>, same: impl Fn(&T, &T) -> bool) {
+    for m in more {
+        kept.retain(|k| !same(k, &m));
+        kept.push(m);
+    }
+    kept.drain(..kept.len().saturating_sub(SHARED_MOST));
 }
 
 impl Window {
@@ -86,7 +99,7 @@ impl Window {
             toasts,
             tabs: RefCell::new(None),
             built_for: RefCell::new(String::new()),
-            pending: RefCell::new(vec![]),
+            pending: RefCell::new(None),
             pending_files: RefCell::new(vec![]),
             started: Cell::new(false),
             built_locked: Cell::new(false),
@@ -171,6 +184,14 @@ impl Window {
     /// Builds the main screen, or the sign-in when there's no server (and the lock screen over it when
     /// the app lock is on).
     pub fn start(&self) {
+        let me = self.clone();
+        crate::saved::on_failure(move || {
+            let now = me.0.win.is_visible() && !crate::ui::cover::shown(&me.0.win) && (!crate::data::lock::enabled() || crate::data::lock::is_open());
+            if now {
+                me.toast(crate::i18n::t("This couldn't be saved. Is this phone's storage full?"));
+            }
+            now
+        });
         self.0.started.set(true);
         self.rebuild();
         if self.locked() {
@@ -184,6 +205,7 @@ impl Window {
             }
             let _ = gtk::gio::spawn_blocking(crate::scan::session::pages).await;
             tell_unreadable(w.widget());
+            crate::saved::later();
         });
     }
 
@@ -225,8 +247,8 @@ impl Window {
         if !files.is_empty() {
             crate::ui::share::open(self, files);
         }
-        let targets: Vec<_> = self.0.pending.borrow_mut().drain(..).collect();
-        for t in targets {
+        let target = self.0.pending.take();
+        if let Some(t) = target {
             crate::ui::open_target(self, &t);
         }
     }
@@ -234,16 +256,17 @@ impl Window {
     /// Opens a target now, or after unlocking.
     pub fn open_target(&self, target: &str) {
         if self.locked() {
-            self.0.pending.borrow_mut().push(target.to_string());
+            self.0.pending.replace(Some(target.to_string()));
         } else {
             crate::ui::open_target(self, target);
         }
     }
 
-    /// Files shared to PaperCtrl: the share screen, after the PIN when the app lock is on.
+    /// Files shared to PaperCtrl: the share screen, after the PIN when the app lock is on. Everything shared
+    /// meanwhile waits together: that screen lists it by name, and nothing is uploaded before a tap there.
     pub fn open_files(&self, files: Vec<gtk::gio::File>) {
         if self.locked() {
-            self.0.pending_files.borrow_mut().extend(files);
+            keep_together(&mut self.0.pending_files.borrow_mut(), files, |a, b| a.equal(b));
         } else {
             crate::ui::share::open(self, files);
         }
@@ -273,4 +296,20 @@ pub fn tell_unreadable(win: &impl IsA<gtk::Widget>) {
         (crate::data::prefs::path(), t("Settings: some are back to what they were at the start. Check them.")),
         (crate::data::lock::lost_file(), t("App lock: what it saved was damaged, so the lock is off now. Set a PIN again, and sign in again where the app asks for it.")),
     ]);
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn shared_files_wait_together() {
+        let mut kept = vec![];
+        let mut add = |more: &[i32]| {
+            super::keep_together(&mut kept, more.to_vec(), |a, b| a == b);
+            kept.clone()
+        };
+        assert_eq!(add(&[1]), [1]);
+        assert_eq!(add(&[2, 3]), [1, 2, 3]);
+        assert_eq!(add(&[1, 1]), [2, 3, 1]);
+        assert_eq!(add(&(10..100).collect::<Vec<_>>()), (50..100).collect::<Vec<_>>());
+    }
 }

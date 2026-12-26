@@ -4,6 +4,7 @@ pub mod files;
 pub mod guard;
 pub mod keys;
 pub mod lock;
+#[allow(dead_code)]
 pub mod lockstate;
 pub(crate) use crate::intact;
 pub mod metadata;

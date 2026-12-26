@@ -157,7 +157,7 @@ fn mutate(f: impl FnOnce(&mut Vec<ScanPage>)) {
         }
         f(&mut s.pages);
         if let Ok(j) = serde_json::to_vec(&s.pages) {
-            let _ = sealed::write_atomic(&index(), &j);
+            crate::saved::tell(sealed::write_atomic(&index(), &j));
         }
         true
     });

@@ -116,7 +116,7 @@ impl Client {
     }
     pub async fn delete_note(&self, id: i64, note: i64) -> Result<Vec<Note>> {
         let url = self.url(&format!("documents/{id}/notes/"), &[("id", note.to_string())]);
-        from(self.execute(self.request(reqwest::Method::DELETE, url, false)).await?)
+        from(self.change(self.request(reqwest::Method::DELETE, url, false)).await?)
     }
     pub async fn history(&self, id: i64) -> Result<Vec<HistoryEntry>> {
         from(self.get(&format!("documents/{id}/history/"), &[]).await?)
@@ -293,7 +293,7 @@ impl Client {
         if let Some(l) = label.map(str::trim).filter(|l| !l.is_empty()) {
             form = form.text("version_label", l.chars().take(64).collect::<String>());
         }
-        let j = self.execute(self.request(reqwest::Method::POST, self.url(&format!("documents/{id}/update_version/"), &[]), true).multipart(form)).await?;
+        let j = self.change(self.request(reqwest::Method::POST, self.url(&format!("documents/{id}/update_version/"), &[]), true).multipart(form)).await?;
         j.as_str().filter(|s| !s.trim().is_empty()).map(str::to_string).ok_or_else(|| PaperlessError::new(Kind::NoUploadTask).into())
     }
 

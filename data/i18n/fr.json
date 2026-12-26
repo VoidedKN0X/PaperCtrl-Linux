@@ -692,5 +692,6 @@
 "Retry sends it to {server}": "« Réessayer » l'envoie à {server}",
 "This couldn't be saved. Is this phone's storage full?": "Cela n'a pas pu être enregistré. Le stockage de ce téléphone est-il plein ?",
 "An older copy that can't be opened couldn't be moved aside, so nothing was changed.": "Une copie plus ancienne, impossible à ouvrir, n'a pas pu être mise de côté : rien n'a été modifié.",
-"The server sent this change on to another address ({host}), so it wasn't carried out. Check the server address in PaperCtrl.": "Le serveur a renvoyé cette modification vers une autre adresse ({host}), elle n'a donc pas été effectuée. Vérifiez l'adresse du serveur dans PaperCtrl."
+"The server sent this change on to another address ({host}), so it wasn't carried out. Check the server address in PaperCtrl.": "Le serveur a renvoyé cette modification vers une autre adresse ({host}), elle n'a donc pas été effectuée. Vérifiez l'adresse du serveur dans PaperCtrl.",
+"The server didn't answer, so it isn't known whether this was done. Check first before you do it again.": "Le serveur n'a pas répondu : on ne sait pas si l'action a été effectuée. Vérifiez avant de recommencer."
 }

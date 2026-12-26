@@ -32,12 +32,14 @@ mod data;
 mod fmt;
 mod haptic;
 mod i18n;
+#[allow(dead_code)]
 mod intact;
 mod i18n_keys;
 mod notify;
 mod ntfyctrl;
 mod pdf;
 mod rt;
+mod saved;
 mod scan;
 mod theme;
 mod ui;

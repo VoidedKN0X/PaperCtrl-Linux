@@ -1277,7 +1277,19 @@ fn notes_tab(win: &Window, model: &Rc<Model>) -> gtk::Widget {
             tv.buffer().set_text("");
             let Some(s) = servers::active() else { return };
             let (id, show) = (model.id, show.clone());
-            widgets::spawn(&win, async move { s.client.add_note(id, &text).await }, move |notes| show(notes));
+            let (win, tv, sent) = (win.clone(), tv.clone(), text.clone());
+            rt::spawn_local(async move {
+                match rt::run(async move { s.client.add_note(id, &text).await }).await {
+                    Ok(notes) => show(notes),
+                    Err(e) => {
+                        // What was typed isn't lost.
+                        if widgets::buffer_text(&tv).trim().is_empty() {
+                            tv.buffer().set_text(&sent);
+                        }
+                        win.toast(&crate::api::humanize(&e));
+                    }
+                }
+            });
         });
     }
     if let Some(s) = servers::active().filter(|_| editable) {
