@@ -61,6 +61,32 @@ fn copy_in(list: Vec<Option<PathBuf>>, dir: &std::path::Path) -> Vec<Staged> {
     out
 }
 
+/// The copies of one share. They go when its page is left, but not while they are being made or queued: then
+/// right after that.
+struct Copies {
+    dir: PathBuf,
+    busy: Cell<bool>,
+    left: Cell<bool>,
+}
+
+impl Copies {
+    fn left(&self) {
+        self.left.set(true);
+        self.tidy();
+    }
+    /// What was done with them is over. What comes back: whether the page is still there.
+    fn free(&self) -> bool {
+        self.busy.set(false);
+        self.tidy();
+        !self.left.get()
+    }
+    fn tidy(&self) {
+        if self.left.get() && !self.busy.get() {
+            queue::discard_staging(&self.dir);
+        }
+    }
+}
+
 pub fn open(win: &Window, list: Vec<gtk::gio::File>) {
     let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let stack = gtk::Stack::builder().vexpand(true).build();
@@ -76,27 +102,33 @@ pub fn open(win: &Window, list: Vec<gtk::gio::File>) {
     let n = list.len();
     let paths: Vec<Option<PathBuf>> = list.iter().map(|f| f.path()).collect();
     let dir2 = dir.clone();
+    let copies = Rc::new(Copies { dir, busy: Cell::new(true), left: Cell::new(false) });
+    let c = copies.clone();
+    win.on_left(&page, move || c.left());
     let (win2, stack2, body2, page2) = (win.clone(), stack.clone(), body.clone(), page.clone());
     rt::spawn_local(async move {
         let staged = rt::run(async move {
             tokio::task::spawn_blocking(move || copy_in(paths, &dir2)).await.unwrap_or_default()
         })
         .await;
+        if !copies.free() {
+            return;
+        }
         let skipped = n.saturating_sub(staged.len());
         if staged.is_empty() {
             stack2.add_named(&widgets::empty("x-office-document-symbolic", t("Nothing to upload"), Some(t("PaperCtrl couldn't read what was shared, or it's larger than 1 GB. Try sharing the file itself rather than a link to it."))), Some("nothing"));
             stack2.set_visible_child_name("nothing");
-            queue::discard_staging(&dir);
+            queue::discard_staging(&copies.dir);
             return;
         }
         if skipped > 0 {
             win2.toast(&p("{n} file was left out: it couldn't be read, is larger than 1 GB, or your phone is almost full.", "{n} files were left out: they couldn't be read, are larger than 1 GB, or your phone is almost full.", skipped as i64, &[]));
         }
-        build(&win2, &stack2, &body2, &page2, staged, dir);
+        build(&win2, &stack2, &body2, &page2, staged, copies);
     });
 }
 
-fn build(win: &Window, stack: &gtk::Stack, body: &gtk::Box, page: &adw::NavigationPage, staged: Vec<Staged>, dir: PathBuf) {
+fn build(win: &Window, stack: &gtk::Stack, body: &gtk::Box, page: &adw::NavigationPage, staged: Vec<Staged>, copies: Rc<Copies>) {
     stack.add_named(&widgets::scroll(body), Some("form"));
     stack.set_visible_child_name("form");
     let g = Group::new(Some(&p("{n} file", "{n} files", staged.len() as i64, &[])));
@@ -151,16 +183,17 @@ fn build(win: &Window, stack: &gtk::Stack, body: &gtk::Box, page: &adw::Navigati
             widgets::set_label(&btn, if on && !meta_l.borrow().is_empty() { t("Upload with details") } else { t("Quick upload") });
         });
     }
-    // Whatever wasn't queued (cancelled, or the merged images' originals) is removed.
+    // Queued while another page covered this one: it closes when it comes back.
     let done = Rc::new(Cell::new(false));
     {
-        let (dir, done) = (dir.clone(), done.clone());
-        page.connect_hidden(move |p| {
-            if p.parent().is_none() || done.get() {
-                queue::discard_staging(&dir);
+        let (w, done) = (win.clone(), done.clone());
+        page.connect_shown(move |_| {
+            if done.get() {
+                w.pop();
             }
         });
     }
+    let page = page.downgrade();
     let (w, staged) = (win.clone(), Rc::new(staged));
     btn.connect_clicked(move |b| {
         let sid = target.borrow().clone();
@@ -168,9 +201,11 @@ fn build(win: &Window, stack: &gtk::Stack, body: &gtk::Box, page: &adw::Navigati
             return;
         }
         b.set_sensitive(false);
+        copies.busy.set(true);
         let m = if details_on.get() { meta.borrow().clone() } else { UploadMeta::default() };
-        let (all, dir, merge) = ((*staged).clone(), dir.clone(), merge.get());
+        let (all, dir, merge) = ((*staged).clone(), copies.dir.clone(), merge.get());
         let (w2, b2, done) = (w.clone(), b.clone(), done.clone());
+        let (copies, page) = (copies.clone(), page.clone());
         let q = prefs::quality(&prefs::load().pdf_quality);
         rt::spawn_local(async move {
             let r = rt::run(async move {
@@ -197,15 +232,46 @@ fn build(win: &Window, stack: &gtk::Stack, body: &gtk::Box, page: &adw::Navigati
                 .and_then(|x| x)
             })
             .await;
-            b2.set_sensitive(true);
+            copies.free();
             match r {
                 Ok(n) => {
                     done.set(true);
                     w2.toast(&p("Added to the upload queue", "{n} documents added to the upload queue", n as i64, &[]));
-                    w2.pop();
+                    if page.upgrade().is_some() && w2.nav().visible_page() == page.upgrade() {
+                        w2.pop();
+                    }
                 }
-                Err(_) => w2.toast(t("Couldn't prepare the files for upload.")),
+                Err(_) => {
+                    b2.set_sensitive(true);
+                    w2.toast(t("Couldn't prepare the files for upload."));
+                }
             }
         });
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The copies go when the page is left, but never while they are being queued.
+    #[test]
+    fn copies_go_when_the_page_is_left() {
+        let new = |busy| Copies { dir: queue::new_staging_dir(), busy: Cell::new(busy), left: Cell::new(false) };
+        let c = new(false);
+        assert!(c.dir.starts_with(std::env::temp_dir()), "only in a test folder");
+        std::fs::write(c.dir.join("one"), b"x").unwrap();
+        c.left();
+        assert!(!c.dir.exists());
+        let c = new(true);
+        std::fs::write(c.dir.join("one"), b"x").unwrap();
+        c.left();
+        assert!(c.dir.join("one").exists(), "still being queued");
+        assert!(!c.free());
+        assert!(!c.dir.exists());
+        let c = new(true);
+        assert!(c.free() && c.dir.exists(), "the page is still there");
+        c.left();
+        assert!(!c.dir.exists());
+    }
 }

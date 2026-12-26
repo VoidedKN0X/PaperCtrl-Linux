@@ -944,11 +944,7 @@ pub fn open_at(win: &Window, id: i64, at: Option<String>) {
     }
     // The screen owns the model; it goes when the page does.
     let keep = RefCell::new(Some(model.clone()));
-    page.connect_hidden(move |p| {
-        if p.parent().is_none() {
-            keep.borrow_mut().take();
-        }
-    });
+    win.on_left(&page, move || drop(keep.take()));
     drop(model);
     win.push(&page);
 }

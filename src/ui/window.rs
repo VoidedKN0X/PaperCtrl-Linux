@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 
-use crate::data::servers;
+use crate::data::{guard, keys, servers};
 use crate::i18n::t;
 
 #[derive(Clone)]
@@ -28,6 +28,12 @@ struct Inner {
     started: Cell<bool>,
     /// The tabs were built while PaperCtrl was locked (without a session): built again after unlocking.
     built_locked: Cell<bool>,
+    /// The keyring hasn't given the key of the saved sign-ins yet: a page that says so shows instead of the tabs.
+    waiting: Cell<bool>,
+    /// It is being asked again. (Not while the window is closed: opening it goes on with that.)
+    asking: Cell<bool>,
+    /// "Retry" on that page.
+    ask_now: Rc<Cell<bool>>,
 }
 
 thread_local! {
@@ -40,8 +46,9 @@ const SHARED_MOST: usize = 50;
 /// Adds `more` to `kept`: each only once, and at most the newest [SHARED_MOST].
 fn keep_together<T>(kept: &mut Vec<T>, more: Vec<T>, same: impl Fn(&T, &T) -> bool) {
     for m in more {
-        kept.retain(|k| !same(k, &m));
-        kept.push(m);
+        if !kept.iter().any(|k| same(k, &m)) {
+            kept.push(m);
+        }
     }
     kept.drain(..kept.len().saturating_sub(SHARED_MOST));
 }
@@ -103,6 +110,9 @@ impl Window {
             pending_files: RefCell::new(vec![]),
             started: Cell::new(false),
             built_locked: Cell::new(false),
+            waiting: Cell::new(false),
+            asking: Cell::new(false),
+            ask_now: Rc::new(Cell::new(false)),
         }));
         CURRENT.with(|c| c.replace(Some(this.clone())));
         let w = this.clone();
@@ -117,6 +127,9 @@ impl Window {
         // Locked before it's on the screen again, not once it is.
         crate::ui::lock::before_showing();
         self.0.win.present();
+        if self.0.waiting.get() && !self.0.asking.get() {
+            self.rebuild();
+        }
     }
     pub fn widget(&self) -> &adw::ApplicationWindow {
         &self.0.win
@@ -129,6 +142,45 @@ impl Window {
     }
     pub fn pop(&self) {
         self.0.nav.pop();
+    }
+    /// Does `then` once `page` is left for good: gone from the pages one can go back to, not only covered by
+    /// another one or by the lock. (When a page says it is hidden it still has its parent, so that can't tell
+    /// the two apart.) Call it when the page is on the stack or about to be pushed.
+    pub fn on_left(&self, page: &adw::NavigationPage, then: impl FnOnce() + 'static) {
+        let nav = &self.0.nav;
+        let then = Rc::new(Cell::new(Some(then)));
+        let ids: Rc<RefCell<Vec<gtk::glib::SignalHandlerId>>> = Rc::default();
+        let (n, i) = (nav.downgrade(), ids.clone());
+        let check = Rc::new(move |p: &adw::NavigationPage| {
+            let nav = n.upgrade();
+            if nav.as_ref().is_some_and(|n| n.navigation_stack().iter::<adw::NavigationPage>().flatten().any(|q| q == *p)) {
+                return;
+            }
+            if let Some(f) = then.take() {
+                for id in i.take() {
+                    if let Some(n) = &nav {
+                        n.disconnect(id);
+                    }
+                }
+                f();
+            }
+        });
+        let c = check.clone();
+        page.connect_hidden(move |p| c(p));
+        // One that was covered when it went was hidden long before. (One on screen says so after its animation.)
+        let (c, me) = (check.clone(), page.downgrade());
+        let popped = nav.connect_popped(move |_, q| {
+            if me.upgrade().is_some_and(|p| p == *q && !p.is_mapped()) {
+                c(q);
+            }
+        });
+        let me = page.downgrade();
+        let replaced = nav.connect_replaced(move |_| {
+            if let Some(p) = me.upgrade().filter(|p| !p.is_mapped()) {
+                check(&p);
+            }
+        });
+        ids.borrow_mut().extend([popped, replaced]);
     }
     /// Shows a toast, above the floating tab bar when the tabs show (Android's snackbar sits over
     /// the bottom bar).
@@ -146,12 +198,12 @@ impl Window {
         self.0.toasts.add_toast(toast);
     }
     pub fn toast(&self, t: &str) {
-        // A long text wraps instead of being cut off at the edge of the message.
+        // A long text wraps instead of being cut off at the edge of the message. A short one stays whole (the message would break its only word).
         let toast = adw::Toast::new("");
         // Fewer characters a line when the text is large, or the message is measured wider than the screen,
         // too low for its lines, and the first and last line are cut off.
         let chars = (30.0 * 98304.0 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64) as i32;
-        let label = gtk::Label::builder().label(t).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(chars).justify(gtk::Justification::Center).build();
+        let label = gtk::Label::builder().label(t).wrap(t.chars().count() as i32 > chars).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(chars).justify(gtk::Justification::Center).build();
         toast.set_custom_title(Some(&label));
         toast.set_timeout(4);
         self.show_toast(toast);
@@ -209,6 +261,79 @@ impl Window {
         });
     }
 
+    /// The main screen is there: not locked, and the keyring has answered.
+    fn ready(&self) -> bool {
+        !self.locked() && !self.0.waiting.get()
+    }
+
+    /// Asks for the key of the saved sign-ins, off the main thread. What comes back: whether the keyring answered. (An
+    /// item that is damaged is an answer too: waiting doesn't mend it.)
+    fn ask_keyring() -> std::sync::mpsc::Receiver<bool> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(keys::find(keys::CREDENTIALS, false) != Err(keys::NoAnswer::Silent));
+        });
+        rx
+    }
+
+    /// The window comes first and says what it waits for; the tabs come when the keyring has answered.
+    fn wait_for_keyring(&self, first: std::sync::mpsc::Receiver<bool>) {
+        let again = self.0.ask_now.clone();
+        let a = again.clone();
+        let page = crate::ui::widgets::empty_with_button(
+            "system-lock-screen-symbolic",
+            t("Waiting for this phone's keyring"),
+            Some(t("It keeps your logins safe and hasn't answered yet. Nothing is lost: PaperCtrl goes on by itself when it answers. If this stays, check that gnome-keyring is installed and running.")),
+            t("Retry"),
+            move || {
+                guard::ask_again();
+                a.set(true);
+            },
+        );
+        self.set_tabs(None);
+        self.0.nav.replace(&[adw::NavigationPage::builder().title("PaperCtrl").tag("blank").child(&page).build()]);
+        self.0.waiting.set(true);
+        if self.0.asking.replace(true) {
+            return;
+        }
+        let (w, mut answer) = (self.clone(), first);
+        gtk::glib::spawn_future_local(async move {
+            let mut wait = 5;
+            loop {
+                let ok = loop {
+                    match answer.try_recv() {
+                        Ok(ok) => break ok,
+                        Err(std::sync::mpsc::TryRecvError::Disconnected) => break false,
+                        Err(std::sync::mpsc::TryRecvError::Empty) => gtk::glib::timeout_future(std::time::Duration::from_millis(200)).await,
+                    }
+                };
+                if ok && w.0.win.is_visible() {
+                    break;
+                }
+                // Asked again after 5, 10, ... 60 seconds, and at once with the button.
+                for _ in 0..wait * 5 {
+                    if !w.0.win.is_visible() {
+                        w.0.asking.set(false);
+                        return;
+                    }
+                    if again.replace(false) {
+                        break;
+                    }
+                    gtk::glib::timeout_future(std::time::Duration::from_millis(200)).await;
+                }
+                wait = (wait * 2).min(60);
+                answer = Self::ask_keyring();
+            }
+            w.0.asking.set(false);
+            w.0.waiting.set(false);
+            w.rebuild();
+            // (Locked meanwhile: the unlock does the rest. Silent again: that page is back.)
+            if w.ready() {
+                w.open_pending();
+            }
+        });
+    }
+
     fn rebuild(&self) {
         let id = servers::active_server().map(|s| s.id).unwrap_or_default();
         self.0.built_for.replace(id.clone());
@@ -222,6 +347,10 @@ impl Window {
             self.set_tabs(None);
             self.0.nav.replace(&[crate::ui::setup::first_page(self)]);
         } else {
+            let answer = Self::ask_keyring();
+            if self.0.waiting.get() || answer.recv_timeout(std::time::Duration::from_millis(400)) != Ok(true) {
+                return self.wait_for_keyring(answer);
+            }
             self.0.nav.replace(&[crate::ui::home::page(self)]);
         }
     }
@@ -243,6 +372,13 @@ impl Window {
         if *self.0.built_for.borrow() != id || self.0.built_locked.get() {
             self.rebuild();
         }
+        if self.ready() {
+            self.open_pending();
+        }
+    }
+
+    /// Opens what was asked for while there was no main screen to open it on.
+    fn open_pending(&self) {
         let files: Vec<_> = self.0.pending_files.borrow_mut().drain(..).collect();
         if !files.is_empty() {
             crate::ui::share::open(self, files);
@@ -255,7 +391,7 @@ impl Window {
 
     /// Opens a target now, or after unlocking.
     pub fn open_target(&self, target: &str) {
-        if self.locked() {
+        if !self.ready() {
             self.0.pending.replace(Some(target.to_string()));
         } else {
             crate::ui::open_target(self, target);
@@ -265,7 +401,7 @@ impl Window {
     /// Files shared to PaperCtrl: the share screen, after the PIN when the app lock is on. Everything shared
     /// meanwhile waits together: that screen lists it by name, and nothing is uploaded before a tap there.
     pub fn open_files(&self, files: Vec<gtk::gio::File>) {
-        if self.locked() {
+        if !self.ready() {
             keep_together(&mut self.0.pending_files.borrow_mut(), files, |a, b| a.equal(b));
         } else {
             crate::ui::share::open(self, files);
@@ -309,7 +445,7 @@ mod tests {
         };
         assert_eq!(add(&[1]), [1]);
         assert_eq!(add(&[2, 3]), [1, 2, 3]);
-        assert_eq!(add(&[1, 1]), [2, 3, 1]);
+        assert_eq!(add(&[1, 1]), [1, 2, 3]);
         assert_eq!(add(&(10..100).collect::<Vec<_>>()), (50..100).collect::<Vec<_>>());
     }
 }

@@ -283,7 +283,7 @@ fn backup_group(win: &Window, body: &gtk::Box) -> gtk::Box {
         let w2 = w.clone();
         fd.save(Some(w.widget()), gtk::gio::Cancellable::NONE, move |r| {
             let Ok(file) = r else { return };
-            let ok = file.path().is_some_and(|p| std::fs::write(p, encode(&prefs::load())).is_ok());
+            let ok = file.path().is_some_and(|p| crate::data::save_as::write(&p, encode(&prefs::load()).as_bytes()).is_ok());
             w2.toast(if ok { t("Settings exported.") } else { t("Couldn't write the file.") });
         });
     }));
@@ -316,8 +316,7 @@ fn backup_group(win: &Window, body: &gtk::Box) -> gtk::Box {
             let (w3, b3) = (w2.clone(), b2.clone());
             widgets::confirm(&w2, t("Import these settings?"), Some(&format!("{}\n\n{}", t("These settings will be replaced:"), lines.join("\n"))), t("Import"), false, move || {
                 // Applied on top of what is stored now.
-                let after = apply_to(&backup, &prefs::load());
-                let saved = prefs::save(&after);
+                let (_, saved) = prefs::change(|p| *p = apply_to(&backup, p));
                 crate::notify::apply();
                 if saved {
                     w3.toast(t("Settings imported."));
