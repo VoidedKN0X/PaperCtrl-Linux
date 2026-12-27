@@ -718,8 +718,17 @@ pub fn on_near_end(sc: &gtk::ScrolledWindow, f: impl Fn() + 'static) {
     });
 }
 
+/// Before a part is built again: without this GTK gives the focus of a tapped button that goes to the first button of
+/// the page, and the page jumps there.
+pub fn let_go(part: &impl IsA<gtk::Widget>) {
+    if let Some(root) = part.root().filter(|r| r.focus().is_some_and(|w| w.is_ancestor(part))) {
+        root.set_focus(None::<&gtk::Widget>);
+    }
+}
+
 /// Removes every child of a box.
 pub fn clear_box(b: &gtk::Box) {
+    let_go(b);
     while let Some(c) = b.first_child() {
         b.remove(&c);
         crate::ui::release::removed(&c);
@@ -752,6 +761,7 @@ pub fn form_dialog(win: &Window, title: &str, body: &gtk::Widget, confirm: &str,
     tv.add_top_bar(&header);
     tv.set_content(Some(&sc));
     d.set_child(Some(&tv));
+    crate::ui::says::says(&d);
     d.present(Some(win.widget()));
     d
 }

@@ -301,6 +301,7 @@ pub fn upload_sheet(win: &Window) {
     tv.add_top_bar(&adw::HeaderBar::new());
     tv.set_content(Some(&sc));
     d.set_child(Some(&tv));
+    crate::ui::says::says(&d);
     d.present(Some(win.widget()));
 }
 

@@ -185,7 +185,7 @@ impl Window {
     }
     /// Shows a toast, above the floating tab bar when the tabs show (Android's snackbar sits over
     /// the bottom bar).
-    fn show_toast(&self, toast: adw::Toast) {
+    fn lift_toasts(&self) {
         let tabs = self.0.nav.visible_page().and_then(|p| p.tag()).is_some_and(|t| t == "home");
         // On a page with a floating Add button the message goes above that button, not over it.
         let fab = !tabs && FAB_SHOWN.with(|f| f.get());
@@ -196,25 +196,21 @@ impl Window {
                 self.0.toasts.remove_css_class(class);
             }
         }
+    }
+    fn show_toast(&self, toast: adw::Toast) {
+        self.lift_toasts();
         self.0.toasts.add_toast(toast);
     }
     pub fn toast(&self, t: &str) {
-        // A long text wraps instead of being cut off at the edge of the message. A short one stays whole (the message would break its only word).
-        let toast = adw::Toast::new("");
-        // Fewer characters a line when the text is large, or the message is measured wider than the screen,
-        // too low for its lines, and the first and last line are cut off.
-        let chars = (30.0 * 98304.0 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64) as i32;
-        let label = gtk::Label::builder().label(t).wrap(t.chars().count() as i32 > chars).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(chars).justify(gtk::Justification::Center).build();
-        toast.set_custom_title(Some(&label));
-        toast.set_timeout(4);
-        self.show_toast(toast);
+        self.lift_toasts();
+        let t = t.to_string();
+        crate::ui::says::say(&self.0.win, &self.0.toasts, move || message(&t));
     }
     /// A toast with an action button ("Undo").
     pub fn toast_action(&self, text: &str, button: &str, on: impl Fn() + 'static) {
-        let toast = adw::Toast::new(&gtk::glib::markup_escape_text(text));
+        let toast = adw::Toast::new("");
         toast.set_timeout(5);
-        toast.set_button_label(Some(button));
-        toast.connect_button_clicked(move |_| on());
+        crate::ui::toast_button::set(&toast, text, button, on);
         self.show_toast(toast);
     }
     pub fn set_tabs(&self, s: Option<adw::ViewStack>) {
@@ -449,4 +445,17 @@ mod tests {
         assert_eq!(add(&[1, 1]), [1, 2, 3]);
         assert_eq!(add(&(10..100).collect::<Vec<_>>()), (50..100).collect::<Vec<_>>());
     }
+}
+
+/// A message: long text on several lines, never wider than the screen.
+fn message(t: &str) -> adw::Toast {
+    // A long text wraps instead of being cut off at the edge of the message. A short one stays whole (the message would break its only word).
+    let toast = adw::Toast::new("");
+    // Fewer characters a line when the text is large, or the message is measured wider than the screen,
+    // too low for its lines, and the first and last line are cut off.
+    let chars = (30.0 * 98304.0 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64) as i32;
+    let label = gtk::Label::builder().label(t).wrap(t.chars().count() as i32 > chars).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(chars).justify(gtk::Justification::Center).build();
+    toast.set_custom_title(Some(&label));
+    toast.set_timeout(4);
+    toast
 }

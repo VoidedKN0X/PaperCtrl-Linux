@@ -74,12 +74,15 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
                     win.toast(&crate::api::humanize(&e));
                     return;
                 }
-                let (model2, s2) = (model.clone(), s.clone());
+                let (model2, s2, win2) = (model.clone(), s.clone(), win.clone());
                 win.toast_action(&f("“{title}” left the inbox", &[("title", &doc.title)]), t("Undo"), move || {
-                    let (c, id, tg, model, doc) = (s2.client.clone(), doc.id, tags.clone(), model2.clone(), doc.clone());
+                    let (c, id, tg, model, doc, win) = (s2.client.clone(), doc.id, tags.clone(), model2.clone(), doc.clone(), win2.clone());
                     rt::spawn_local(async move {
-                        let _ = rt::run(async move { c.bulk_edit(&[id], "modify_tags", crate::ui::bulk::tag_change(&tg, &[])).await }).await;
-                        model.restore(vec![doc], at);
+                        match rt::run(async move { c.bulk_edit(&[id], "modify_tags", crate::ui::bulk::tag_change(&tg, &[])).await }).await {
+                            Ok(_) => model.restore(vec![doc], at),
+                            // It's still out of the inbox at the server, so it stays out here too.
+                            Err(e) => win.toast(&crate::api::humanize(&e)),
+                        }
                     });
                 });
             });
@@ -280,6 +283,7 @@ pub fn quick_edit(win: &Window, doc: Document, md: Rc<Metadata>, on_saved: impl 
     // Custom fields are edited on the document itself; the quick edit leaves them alone.
     let mut start = details::DocEdit::of(&doc);
     start.custom_fields.clear();
+    let was = start.clone();
     let ed = details::editor(win, start, md.clone(), vec![], doc.user_can_change, Default::default(), None, changed);
     body.append(&ed.root);
     let edit = ed.edit.clone();
@@ -296,16 +300,16 @@ pub fn quick_edit(win: &Window, doc: Document, md: Rc<Metadata>, on_saved: impl 
         let (win, d, edit, doc, on_saved, buttons, md) = (win.clone(), d.clone(), edit.clone(), doc.clone(), on_saved.clone(), buttons.clone(), md.clone());
         Rc::new(move |done: bool| {
             let Some(s) = servers::active() else { return };
-            let mut e = edit.borrow().clone();
+            let (patch, mut lists) = edit.borrow().changes(&was);
             if done {
                 let inbox = md.inbox_tags();
-                e.tags.retain(|t| !inbox.contains(t));
+                lists.tags_on.retain(|t| !inbox.contains(t));
+                lists.tags_off.extend(inbox);
             }
             buttons.set_sensitive(false);
             let (win, d, on_saved, buttons, id) = (win.clone(), d.clone(), on_saved.clone(), buttons.clone(), doc.id);
             rt::spawn_local(async move {
-                let patch = e.patch(false);
-                let r = rt::run(async move { s.client.update_document(id, &patch).await }).await;
+                let r = rt::run(async move { s.client.save_document(id, patch, &lists).await }).await;
                 buttons.set_sensitive(true);
                 match r {
                     Ok(updated) => {
@@ -327,6 +331,7 @@ pub fn quick_edit(win: &Window, doc: Document, md: Rc<Metadata>, on_saved: impl 
     tv.add_top_bar(&adw::HeaderBar::new());
     tv.set_content(Some(&sc));
     d.set_child(Some(&tv));
+    crate::ui::says::says(&d);
     d.present(Some(win.widget()));
     // Paperless' suggestions, one tap each.
     let Some(s) = servers::active() else { return };

@@ -1,4 +1,10 @@
 {
+"Add a choice": "Keuze toevoegen",
+"Remove this choice": "Deze keuze verwijderen",
+"Each choice needs a text of its own": "Elke keuze heeft een eigen tekst nodig",
+"Documents that have this choice lose it when you save.": "Documenten met deze keuze raken die kwijt als je opslaat.",
+"The link still works.": "De link werkt nog.",
+"The link may still work.": "De link werkt misschien nog.",
 "Today": "Vandaag",
 "Previous year": "Vorig jaar",
 "Next year": "Volgend jaar",

@@ -10,6 +10,7 @@ use adw::prelude::*;
 use gtk::glib;
 use serde_json::{Value, json};
 
+use crate::api::changes::{Choice, changed, choice_fine, choices_changed, tidy};
 use crate::api::models::{CustomField, SavedView, Statistics};
 use crate::data::query::Query;
 use crate::data::{files, servers};
@@ -443,28 +444,118 @@ fn edit_sheet(win: &Window, kind: Kind, item: Option<Item>, after: Rc<dyn Fn()>)
         g.add(&path);
         body.append(&g.root);
     }
-    let options = adw::EntryRow::builder().title(t("Choices")).text(field.as_ref().map(|f| f.select_options().into_iter().map(|(_, l)| l).collect::<Vec<_>>().join(", ")).unwrap_or_default()).build();
+    // A choice's row: its id on the server, its text, and what's wrong with that. The text may have commas in it, and
+    // renamed it stays the choice the documents have.
+    let options: ChoiceRows = Rc::new(RefCell::new(vec![]));
+    let existing = field.as_ref().map(|f| f.select_options()).unwrap_or_default();
     let currency = adw::EntryRow::builder().title(t("Default currency (e.g. EUR)")).text(field.as_ref().and_then(|f| f.default_currency()).unwrap_or_default()).build();
+    // Save only goes with a name, choices that each have a text of their own, and a whole currency or none.
+    let check: Rc<dyn Fn()> = {
+        // Weak: the entries hold this.
+        let (save, name, currency) = (save.downgrade(), name.downgrade(), currency.downgrade());
+        let (options, existing, dt, had) = (options.clone(), existing.clone(), data_type.clone(), currency.upgrade().map(|c| c.text()).unwrap_or_default());
+        Rc::new(move || {
+            let (Some(save), Some(name), Some(currency)) = (save.upgrade(), name.upgrade(), currency.upgrade()) else { return };
+            let mut fine = !name.text().trim().is_empty();
+            if *dt.borrow() == "select" {
+                let all = choices_of(&options);
+                for (i, (_, _, why)) in options.borrow().iter().enumerate() {
+                    let ok = choice_fine(i, &all, &existing);
+                    why.set_visible(!ok);
+                    fine &= ok;
+                }
+            }
+            if *dt.borrow() == "monetary" {
+                fine &= currency.text() == had || matches!(currency.text().trim().chars().count(), 0 | 3);
+            }
+            save.set_sensitive(fine);
+        })
+    };
+    for r in [name.upcast_ref::<gtk::Editable>(), currency.upcast_ref()] {
+        let c = check.clone();
+        r.connect_changed(move |_| c());
+    }
+    check();
     if kind == Kind::Fields {
+        let choice_group = Group::new(Some(t("Choices")));
         let g = Group::new(None);
         let label = |k: &str| crate::ui::details::field_type_label(k).to_string();
         if item.is_none() {
             let dt = data_type.clone();
-            let (o2, c2) = (options.clone(), currency.clone());
+            let (o2, c2, check) = (choice_group.root.clone(), currency.clone(), check.clone());
             let row = widgets::choice_row(win, t("Type"), None, FIELD_TYPES.iter().map(|k| (k.to_string(), label(k))).collect(), data_type.borrow().clone(), move |v| {
                 o2.set_visible(v == "select");
                 c2.set_visible(v == "monetary");
                 *dt.borrow_mut() = v;
+                check();
             });
             g.add(&row);
         } else {
             g.add(&widgets::value_row(t("Type"), &label(&data_type.borrow())));
         }
         body.append(&g.root);
-        let g = Group::new(None).with_footer(t("Separate the choices with commas"));
-        g.add(&options);
+        let add_row: Rc<dyn Fn(Option<String>, &str) -> adw::EntryRow> = {
+            let (options, list, win, existing) = (options.clone(), choice_group.list.downgrade(), win.clone(), existing.clone());
+            // Weak: `check` holds the rows, and the rows hold this. The list has the row that adds one.
+            let check = Rc::downgrade(&check);
+            Rc::new(move |id, text| {
+                let r = adw::EntryRow::builder().title(t("Choice")).text(text).build();
+                let why = widgets::text(t("Each choice needs a text of its own"), &["error", "caption"]);
+                let why = gtk::ListBoxRow::builder().child(&why).activatable(false).selectable(false).focusable(false).visible(false).build();
+                why.child().inspect(|l| l.set_margin_start(14));
+                let c = check.clone();
+                r.connect_changed(move |_| c.upgrade().iter().for_each(|c| c()));
+                let take = {
+                    let (options, list, r, why, check) = (Rc::downgrade(&options), list.clone(), r.downgrade(), why.downgrade(), check.clone());
+                    Rc::new(move || {
+                        let (Some(o), Some(list), Some(r), Some(why)) = (options.upgrade(), list.upgrade(), r.upgrade(), why.upgrade()) else { return };
+                        o.borrow_mut().retain(|(_, x, _)| *x != r);
+                        list.remove(&r);
+                        list.remove(&why);
+                        check.upgrade().iter().for_each(|c| c());
+                    })
+                };
+                let old = existing.iter().find(|(i, _)| Some(i) == id.as_ref()).map(|(_, l)| l.clone());
+                let win = win.clone();
+                r.add_suffix(&widgets::icon_button("user-trash-symbolic", t("Remove this choice"), move |_| {
+                    let take = take.clone();
+                    match &old {
+                        Some(l) => widgets::confirm(&win, &f("Delete “{name}”?", &[("name", l)]), Some(t("Documents that have this choice lose it when you save.")), t("Delete"), true, move || take()),
+                        // A new one isn't in any document yet.
+                        None => take(),
+                    }
+                }));
+                // Above "Add a choice", the last row.
+                let at = options.borrow().len() as i32 * 2;
+                if let Some(list) = list.upgrade() {
+                    list.insert(&r, at);
+                    list.insert(&why, at + 1);
+                }
+                options.borrow_mut().push((id, r.clone(), why));
+                r
+            })
+        };
+        for (id, l) in &existing {
+            add_row(Some(id.clone()), l);
+        }
+        choice_group.add(&widgets::button_row(t("Add a choice"), None, Some("list-add-symbolic"), {
+            let check = check.clone();
+            move || {
+                // Only once it has its place: before that the list scrolls to its first choice instead.
+                add_row(None, "").add_tick_callback(|r, _| {
+                    if r.height() == 0 {
+                        return glib::ControlFlow::Continue;
+                    }
+                    r.grab_focus();
+                    glib::ControlFlow::Break
+                });
+                check();
+            }
+        }));
+        choice_group.root.set_visible(*data_type.borrow() == "select");
+        body.append(&choice_group.root);
+        let g = Group::new(None);
         g.add(&currency);
-        options.set_visible(*data_type.borrow() == "select");
         currency.set_visible(*data_type.borrow() == "monetary");
         body.append(&g.root);
     }
@@ -491,57 +582,66 @@ fn edit_sheet(win: &Window, kind: Kind, item: Option<Item>, after: Rc<dyn Fn()>)
     {
         let (w, d2, name) = (win.clone(), d.clone(), name.clone());
         let id = item.as_ref().map(|i| i.id);
-        let existing = field.as_ref().map(|f| f.select_options()).unwrap_or_default();
+        let had_currency = field.as_ref().and_then(|f| f.default_currency()).map(|c| c.trim().to_uppercase()).unwrap_or_default();
+        // What the page holds, to compare with how it opened.
+        let values = move |n: &str| {
+            let mut b = json!({"name": n});
+            if kind != Kind::Fields {
+                b["matching_algorithm"] = json!(algorithm.get());
+                b["match"] = json!(matchrow.text().to_string());
+                b["is_insensitive"] = json!(insensitive.get());
+            }
+            if kind == Kind::Tags {
+                b["color"] = json!(color.borrow().clone());
+                b["is_inbox_tag"] = json!(inbox.get());
+            }
+            if kind == Kind::Paths {
+                b["path"] = json!(path.text().to_string());
+            }
+            b
+        };
+        let was = values(&item.as_ref().map(|i| i.name.clone()).unwrap_or_default());
         save.connect_clicked(move |_| {
             let n = name.text().trim().to_string();
             if n.is_empty() {
                 return;
             }
-            let mut b = json!({"name": n});
-            match kind {
-                Kind::Fields => {
-                    let dt = data_type.borrow().clone();
-                    if id.is_none() {
-                        b["data_type"] = json!(dt);
-                    }
-                    if dt == "select" || dt == "monetary" {
-                        let mut extra = json!({});
-                        if dt == "select" {
-                            let opts: Vec<Value> = options
-                                .text()
-                                .split(',')
-                                .map(|x| x.trim().to_string())
-                                .filter(|x| !x.is_empty())
-                                .map(|label| match existing.iter().find(|(_, l)| *l == label) {
-                                    Some((oid, _)) => json!({"id": oid, "label": label}),
-                                    None => json!({"label": label}),
-                                })
-                                .collect();
-                            extra["select_options"] = json!(opts);
-                        }
-                        let cur = currency.text().trim().to_uppercase();
-                        if dt == "monetary" && cur.chars().count() == 3 {
-                            extra["default_currency"] = json!(cur);
-                        }
-                        b["extra_data"] = extra;
-                    }
-                }
-                _ => {
-                    b["matching_algorithm"] = json!(algorithm.get());
-                    b["match"] = json!(matchrow.text().to_string());
-                    b["is_insensitive"] = json!(insensitive.get());
-                    if kind == Kind::Tags {
-                        b["color"] = json!(color.borrow().clone());
-                        b["is_inbox_tag"] = json!(inbox.get());
-                    }
-                    if kind == Kind::Paths {
-                        b["path"] = json!(path.text().to_string());
-                    }
-                }
-            }
+            let now = values(&n);
+            let dt = data_type.borrow().clone();
+            let choices = (dt == "select").then(|| tidy(choices_of(&options), &existing));
+            let cur = currency.text().trim().to_uppercase();
+            let cur = (dt == "monetary" && cur != had_currency && matches!(cur.chars().count(), 0 | 3)).then_some(cur);
             let Some(s) = servers::active() else { return };
             let (d3, after) = (d2.clone(), after.clone());
-            widgets::spawn(&w, async move { s.client.save_object(kind.path(), id, &b).await }, move |_| {
+            let (was, existing) = (was.clone(), existing.clone());
+            let save = async move {
+                match id {
+                    // Only what was changed is sent, so what was changed elsewhere meanwhile stays.
+                    Some(i) => {
+                        let patch = changed(&was, &now);
+                        if kind == Kind::Fields {
+                            return s.client.save_field(i, patch, &existing, choices.filter(|c| choices_changed(&existing, c)).as_deref(), cur.as_deref().map(|c| Some(c).filter(|c| !c.is_empty()))).await;
+                        }
+                        if patch.as_object().is_some_and(|p| p.is_empty()) {
+                            return Ok(());
+                        }
+                        s.client.save_object(kind.path(), Some(i), &patch).await.map(|_| ())
+                    }
+                    None => {
+                        let mut b = now;
+                        if kind == Kind::Fields {
+                            b["data_type"] = json!(dt);
+                            if let Some(c) = choices {
+                                b["extra_data"] = json!({"select_options": c.iter().map(|(_, l)| json!({"label": l})).collect::<Vec<_>>()});
+                            } else if dt == "monetary" {
+                                b["extra_data"] = cur.filter(|c| !c.is_empty()).map(|c| json!({"default_currency": c})).unwrap_or_else(|| json!({}));
+                            }
+                        }
+                        s.client.save_object(kind.path(), None, &b).await.map(|_| ())
+                    }
+                }
+            };
+            widgets::spawn(&w, save, move |_| {
                 d3.close();
                 after();
             });
@@ -552,7 +652,15 @@ fn edit_sheet(win: &Window, kind: Kind, item: Option<Item>, after: Rc<dyn Fn()>)
     tv.add_top_bar(&header);
     tv.set_content(Some(&sc));
     d.set_child(Some(&tv));
+    crate::ui::says::says(&d);
     d.present(Some(win.widget()));
+}
+
+/// The rows of a field's choices: the id on the server (None: new), the text, and the line under it that says what's wrong.
+type ChoiceRows = Rc<RefCell<Vec<(Option<String>, adw::EntryRow, gtk::ListBoxRow)>>>;
+
+fn choices_of(rows: &ChoiceRows) -> Vec<Choice> {
+    rows.borrow().iter().map(|(i, r, _)| (i.clone(), r.text().to_string())).collect()
 }
 
 /// Deleted documents, until the trash is emptied: select to restore.

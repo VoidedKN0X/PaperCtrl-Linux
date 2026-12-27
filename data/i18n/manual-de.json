@@ -1,4 +1,10 @@
 {
+"Add a choice": "Möglichkeit hinzufügen",
+"Remove this choice": "Diese Möglichkeit entfernen",
+"Each choice needs a text of its own": "Jede Möglichkeit braucht einen eigenen Text",
+"Documents that have this choice lose it when you save.": "Dokumente mit dieser Möglichkeit verlieren sie, wenn du speicherst.",
+"The link still works.": "Der Link funktioniert noch.",
+"The link may still work.": "Der Link funktioniert vielleicht noch.",
 "Can't sign in to Paperless": "Anmeldung bei Paperless fehlgeschlagen",
 "Your server refused the saved sign-in, so no reminders arrive. Open PaperCtrl to sign in again.": "Dein Server hat die gespeicherte Anmeldung abgelehnt, deshalb kommen keine Erinnerungen. Öffne PaperCtrl, um dich neu anzumelden.",
 "Sign in": "Anmelden",

@@ -1,4 +1,10 @@
 {
+"Add a choice": "Ajouter un choix",
+"Remove this choice": "Supprimer ce choix",
+"Each choice needs a text of its own": "Chaque choix doit avoir son propre texte",
+"Documents that have this choice lose it when you save.": "Les documents qui ont ce choix le perdent quand vous enregistrez.",
+"The link still works.": "Le lien fonctionne encore.",
+"The link may still work.": "Le lien fonctionne peut-être encore.",
 "Today": "Aujourd’hui",
 "Previous year": "Année précédente",
 "Next year": "Année suivante",

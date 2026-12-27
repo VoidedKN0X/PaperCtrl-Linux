@@ -286,11 +286,11 @@ impl Model {
         let (Some(c), Some(e), Some(d)) = (self.client(), self.edit.borrow().clone(), self.doc.borrow().clone()) else { return };
         self.saving.set(true);
         self.emit("saving");
-        let patch = e.borrow().patch(true);
+        let (patch, lists) = e.borrow().changes(&DocEdit::of(&d));
         let me = self.clone();
         rt::spawn_local(async move {
             let id = d.id;
-            let r = rt::run(async move { c.update_document(id, &patch).await }).await;
+            let r = rt::run(async move { c.save_document(id, patch, &lists).await }).await;
             me.saving.set(false);
             match r {
                 Ok(mut u) => {
@@ -1469,6 +1469,7 @@ fn sheet(win: &Window, title: &str) -> (adw::Dialog, gtk::Box) {
     tv.add_top_bar(&adw::HeaderBar::new());
     tv.set_content(Some(&sc));
     d.set_child(Some(&tv));
+    crate::ui::says::says(&d);
     d.present(Some(win.widget()));
     (d, body)
 }
@@ -1480,6 +1481,17 @@ fn padded(w: &impl IsA<gtk::Widget>) {
 
 fn days_chips(sel: Rc<Cell<i64>>) -> gtk::ScrolledWindow {
     widgets::chips(vec![(1i64, p("{n} day", "{n} days", 1, &[])), (7, p("{n} day", "{n} days", 7, &[])), (30, p("{n} day", "{n} days", 30, &[])), (0, t("Never").into())], Some(sel.get()), move |d| sel.set(d))
+}
+
+/// What to say when a link wasn't revoked: whoever has it can still open the document. Nothing when
+/// Paperless doesn't know the link any more.
+fn not_revoked(e: &anyhow::Error) -> Option<String> {
+    let why = crate::api::humanize(e);
+    match crate::api::classify(e).code {
+        Some(404) => None,
+        Some(_) => Some(format!("{} {why}", t("The link still works."))),
+        None => Some(format!("{} {why}", t("The link may still work."))),
+    }
 }
 
 /// Public links to the document: copy, share or revoke existing ones, create new ones with an expiry.
@@ -1515,8 +1527,15 @@ fn share_links_sheet(win: &Window, model: &Rc<Model>) {
                 let (w, m, lid) = (win.clone(), model.clone(), l.id);
                 r.add_suffix(&widgets::icon_button("user-trash-symbolic", t("Revoke link"), move |_| {
                     let Some(s) = servers::active() else { return };
-                    let m = m.clone();
-                    widgets::spawn(&w, async move { s.client.delete_share_link(lid).await }, move |_| m.refresh_links());
+                    let (w, m) = (w.clone(), m.clone());
+                    rt::spawn_local(async move {
+                        if let Err(e) = rt::run(async move { s.client.delete_share_link(lid).await }).await {
+                            if let Some(text) = not_revoked(&e) {
+                                w.toast(&text);
+                            }
+                        }
+                        m.refresh_links();
+                    });
                 }));
                 g.add(&r);
             }
@@ -1555,10 +1574,15 @@ fn share_links_sheet(win: &Window, model: &Rc<Model>) {
         let base = s.client.clone();
         b.set_sensitive(false);
         let b2 = b.clone();
-        widgets::spawn(&w, async move { s.client.create_share_link(id, expiry, orig).await }, move |l| {
+        rt::spawn_local(async move {
+            let r = rt::run(async move { s.client.create_share_link(id, expiry, orig).await }).await;
             b2.set_sensitive(true);
+            // Also after a failure: without an answer the link may be there all the same.
             m2.refresh_links();
-            widgets::copy(&w2, &base.share_url(&l.slug));
+            match r {
+                Ok(l) => widgets::copy(&w2, &base.share_url(&l.slug)),
+                Err(e) => w2.toast(&crate::api::humanize(&e)),
+            }
         });
     });
     padded(&b);
@@ -1640,9 +1664,9 @@ fn permissions_sheet(win: &Window, model: &Rc<Model>) {
     let (w, m) = (win.clone(), model.clone());
     let save = widgets::cta(t("Save"), None, move |_| {
         let Some(s) = servers::active() else { return };
-        let body = json!({"owner": owner.get(), "set_permissions": perms.borrow().to_json()});
+        let (was, now) = ((d.owner, Permissions::from(d.permissions.as_ref())), (owner.get(), perms.borrow().clone()));
         let (m2, d2, id) = (m.clone(), dialog.clone(), m.id);
-        widgets::spawn(&w, async move { s.client.update_document(id, &body).await }, move |_| {
+        widgets::spawn(&w, async move { s.client.save_rights(id, (was.0, &was.1), (now.0, &now.1)).await }, move |_| {
             m2.load();
             d2.close();
         });

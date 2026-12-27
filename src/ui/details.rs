@@ -10,6 +10,7 @@ use adw::prelude::*;
 use gtk::glib;
 use serde_json::{Value, json};
 
+use crate::api::changes::{Lists, changed};
 use crate::api::models::{CustomField, CustomFieldValue, Document};
 use crate::data::metadata::Metadata;
 use crate::i18n::{f, t};
@@ -32,21 +33,19 @@ impl DocEdit {
     pub fn of(d: &Document) -> DocEdit {
         DocEdit { title: d.title.clone(), created: d.created_date(), correspondent: d.correspondent, document_type: d.document_type, storage_path: d.storage_path, tags: d.tags.clone(), asn: d.asn, custom_fields: d.custom_fields.clone() }
     }
-    /// The PATCH body for documents/{id}/.
-    pub fn patch(&self, with_fields: bool) -> Value {
-        let mut v = json!({
+    /// What to send for the changes since `was`: the single values, and what changed in the lists.
+    pub fn changes(&self, was: &DocEdit) -> (Value, Lists) {
+        (changed(&was.values(), &self.values()), Lists::between((&was.tags, &was.custom_fields), (&self.tags, &self.custom_fields)))
+    }
+    fn values(&self) -> Value {
+        json!({
             "title": self.title,
             "created": self.created,
             "correspondent": self.correspondent,
             "document_type": self.document_type,
             "storage_path": self.storage_path,
-            "tags": self.tags,
             "archive_serial_number": self.asn,
-        });
-        if with_fields {
-            v["custom_fields"] = json!(self.custom_fields.iter().map(|c| json!({"field": c.field, "value": c.value})).collect::<Vec<_>>());
-        }
-        v
+        })
     }
 }
 
