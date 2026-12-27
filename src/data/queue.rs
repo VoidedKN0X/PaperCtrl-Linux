@@ -15,6 +15,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use crate::api::models::{TaskState, UploadMeta};
+use crate::api::find_upload::{self, Arrived};
 use crate::api::{Kind, PaperlessError};
 use crate::data::{sealed, servers};
 use crate::i18n::{f, t};
@@ -56,10 +57,16 @@ pub struct Item {
     /// Paperless' explanation when it failed, or why the app is waiting.
     #[serde(default)]
     pub message: Option<String>,
-    /// Sending has started and no answer has come yet.
-    #[serde(default)]
+    /// (Up to 1.0.22: sending had started and no answer came. [load] turns it into `sent_at`.)
+    #[serde(default, skip_serializing)]
     pub begun: bool,
-    /// An earlier try broke off while sending: Paperless may have the file already.
+    /// When sending began (ms), while it isn't known whether it arrived: it is looked for before it is sent again.
+    #[serde(default)]
+    pub sent_at: Option<i64>,
+    /// It was looked for, and what the server says doesn't settle it: only your word sends it again.
+    #[serde(default)]
+    pub unsure: bool,
+    /// It was sent again although it may have arrived before: Paperless may have the file already.
     #[serde(default)]
     pub maybe_there: bool,
     pub created_at: i64,
@@ -70,9 +77,9 @@ impl Item {
     pub fn is_active(&self) -> bool {
         matches!(self.status, Status::Waiting | Status::Uploading | Status::Consuming)
     }
-    /// Details can still change: nothing has been sent yet.
+    /// Details can still change: nothing has been sent yet, or it will be sent again.
     pub fn is_editable(&self) -> bool {
-        self.task_id.is_none() && matches!(self.status, Status::Waiting | Status::Failed)
+        self.task_id.is_none() && (self.sent_at.is_none() || self.unsure) && matches!(self.status, Status::Waiting | Status::Failed)
     }
 }
 
@@ -80,16 +87,19 @@ struct State {
     items: Vec<Item>,
     loaded: bool,
     unreadable: bool,
-    running: HashSet<String>,
+    running: std::collections::HashMap<String, std::sync::Arc<tokio::sync::Notify>>,
     waiting_unlock: HashSet<String>,
 }
 
-static STATE: std::sync::LazyLock<Mutex<State>> = std::sync::LazyLock::new(|| Mutex::new(State { items: vec![], loaded: false, unreadable: false, running: HashSet::new(), waiting_unlock: HashSet::new() }));
+static STATE: std::sync::LazyLock<Mutex<State>> = std::sync::LazyLock::new(|| Mutex::new(State { items: vec![], loaded: false, unreadable: false, running: Default::default(), waiting_unlock: HashSet::new() }));
 
 /// Waiting files up to this size are encrypted; larger ones would have to be held in memory twice.
 const MAX_SEALED_PAYLOAD: u64 = 16 * 1024 * 1024;
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 const FOLLOW_MS: i64 = 10 * 60 * 1000;
+/// How long an upload without an answer is looked for (the server may still be busy taking it), and after how long once is enough.
+const LOOK_MS: i64 = 90 * 1000;
+const LONG_AGO_MS: i64 = 30 * 60 * 1000;
 
 fn dir() -> PathBuf {
     crate::data::prefs::data_dir().join("upload-queue")
@@ -243,6 +253,8 @@ fn rescued(key: Option<&[u8; 32]>, known: &[Item], server: Option<String>) -> Ve
             document_title: None,
             message: Some(t("Its details were lost. Look whether Paperless has it already, then fill them in and try again.").into()),
             begun: false,
+            sent_at: None,
+            unsure: false,
             maybe_there: true,
             created_at: at,
             updated_at: now(),
@@ -327,6 +339,9 @@ fn load() {
             if i.status == Status::Uploading {
                 i.status = Status::Waiting;
                 i.progress = 0.0;
+            }
+            if std::mem::take(&mut i.begun) && i.task_id.is_none() && i.sent_at.is_none() {
+                i.sent_at = Some(i.created_at);
             }
             i
         })
@@ -423,6 +438,8 @@ pub fn enqueue(server_id: &str, file: &std::path::Path, file_name: &str, mime: &
         document_title: None,
         message: None,
         begun: false,
+        sent_at: None,
+        unsure: false,
         maybe_there: false,
         created_at: now(),
         updated_at: now(),
@@ -460,6 +477,11 @@ pub fn retry(id: &str) {
         i.status = if restart || i.task_id.is_none() { Status::Waiting } else { Status::Consuming };
         if restart {
             i.task_id = None;
+        }
+        if std::mem::take(&mut i.unsure) {
+            // "Send again": you know better than the server's lists.
+            i.sent_at = None;
+            i.maybe_there = true;
         }
         i.progress = 0.0;
         i.message = None;
@@ -515,15 +537,22 @@ pub fn resume_after_unlock() {
 
 /// Runs the upload of `id` on Tokio after `delay` seconds (one worker per item).
 fn schedule(id: String, delay: u64) {
-    {
+    let wake = {
         let Ok(mut s) = STATE.lock() else { return };
-        if !s.running.insert(id.clone()) {
+        if let Some(waiting) = s.running.get(&id) {
+            // "Try now" while it waits for its next try: that is now.
+            if delay == 0 {
+                waiting.notify_one();
+            }
             return;
         }
-    }
+        let wake = std::sync::Arc::new(tokio::sync::Notify::new());
+        s.running.insert(id.clone(), wake.clone());
+        wake
+    };
     crate::rt::rt().spawn(async move {
         if delay > 0 {
-            tokio::time::sleep(Duration::from_secs(delay)).await;
+            let _ = tokio::time::timeout(Duration::from_secs(delay), wake.notified()).await;
         }
         let next = work(&id).await;
         if let Ok(mut s) = STATE.lock() {
@@ -570,6 +599,13 @@ async fn work(id: &str) -> Next {
         return Next::Unlock;
     }
     let Some(client) = servers::client_for(&start.server_id) else {
+        if let Some(s) = servers::by_id(&start.server_id) {
+            // The server is still there and its sign-in can't be opened (now, or any more).
+            return match servers::unread(&s) {
+                Some(why) => fail(&start, why),
+                None => Next::Retry(30),
+            };
+        }
         return fail(&start, t("The server this was meant for was removed from PaperCtrl."));
     };
     let mut item = start;
@@ -583,12 +619,36 @@ async fn work(id: &str) -> Next {
             // Kept on the phone, not deleted: "Try again" reads it once more.
             Err(_) => return fail(&item, t("This file is stored encrypted on this phone and couldn't be opened. It has been kept: tap Retry to try again, or remove this item and share or scan it again.")),
         };
+        if let Some(sent_at) = item.sent_at {
+            match look(&client, &item, sent_at, &data).await {
+                Ok(Arrived::Document(doc, title)) => return done(&item, Some(doc), title, None),
+                Ok(Arrived::Task(task)) => {
+                    let Some(i) = update(id, |i| {
+                        i.sent_at = None;
+                        i.status = Status::Consuming;
+                        i.task_id = Some(task);
+                        i.progress = 1.0;
+                        i.message = None;
+                    }) else {
+                        return Next::Done;
+                    };
+                    crate::notify::progress(&i, false);
+                    return follow(&client, i).await;
+                }
+                Ok(Arrived::Unclear) => {
+                    update(id, |i| i.unsure = true);
+                    return fail(&item, t("It isn't known whether this arrived. Check Paperless first."));
+                }
+                Ok(Arrived::No) => {}
+                Err(e) => return handle_error(&item, e),
+            }
+        }
         let Some(i) = update(id, |i| {
             i.status = Status::Uploading;
             i.progress = 0.0;
             i.message = None;
-            i.maybe_there |= i.begun;
-            i.begun = true;
+            // Saved before the first byte: also after a stop it is looked for first.
+            i.sent_at = Some(now());
         }) else {
             return Next::Done;
         };
@@ -596,9 +656,15 @@ async fn work(id: &str) -> Next {
         crate::notify::progress(&item, true);
         let pid = id.to_string();
         let last = std::sync::Arc::new(Mutex::new(0i64));
+        // The last byte is on its way. Before that the server can't have taken the file.
+        let whole = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let w = whole.clone();
         let r = client
             .post_document(data, &item.file_name, &item.mime_type, &item.meta, move |sent, total| {
                 let p = if total > 0 { sent as f32 / total as f32 } else { 0.0 };
+                if sent >= total {
+                    w.store(true, std::sync::atomic::Ordering::Relaxed);
+                }
                 if let Ok(mut s) = STATE.lock() {
                     if let Some(i) = s.items.iter_mut().find(|i| i.id == pid) {
                         i.progress = p;
@@ -616,13 +682,14 @@ async fn work(id: &str) -> Next {
         let task = match r {
             Ok(t) => t,
             Err(e) => {
-                // Nothing left the phone (no connection): this try can't have arrived.
-                update(id, |i| i.begun = i.progress > 0.0);
+                if !may_have_arrived(&e, whole.load(std::sync::atomic::Ordering::Relaxed)) {
+                    update(id, |i| i.sent_at = None);
+                }
                 return handle_error(&item, e);
             }
         };
         let Some(i) = update(id, |i| {
-            i.begun = false;
+            i.sent_at = None;
             i.status = Status::Consuming;
             i.task_id = Some(task);
             i.progress = 1.0;
@@ -654,18 +721,7 @@ async fn follow(client: &crate::api::Client, start: Item) -> Next {
                     Some(d) => client.document_title(d).await,
                     None => None,
                 };
-                let done = update(&start.id, |i| {
-                    i.status = Status::Done;
-                    i.document_id = doc;
-                    i.document_title = title.clone();
-                    i.progress = 1.0;
-                    i.message = there.map(|_| t("Paperless already had it: the first try had arrived.").into());
-                })
-                .unwrap_or(start.clone());
-                // Scans and shared files don't linger on the phone once Paperless has them.
-                let _ = std::fs::remove_file(payload(&start.id));
-                crate::notify::added(&done, title);
-                return Next::Done;
+                return done(&start, doc, title, there.map(|_| t("Paperless already had it: the first try had arrived.").into()));
             }
             Some(TaskState::Failure) => {
                 let s = status.expect("status");
@@ -682,9 +738,61 @@ async fn follow(client: &crate::api::Client, start: Item) -> Next {
     Next::Retry(60)
 }
 
+fn done(item: &Item, doc: Option<i64>, title: Option<String>, message: Option<String>) -> Next {
+    let done = update(&item.id, |i| {
+        i.status = Status::Done;
+        i.document_id = doc;
+        i.document_title = title.clone();
+        i.sent_at = None;
+        i.progress = 1.0;
+        i.message = message;
+    })
+    .unwrap_or(item.clone());
+    // Scans and shared files don't linger on the phone once Paperless has them.
+    let _ = std::fs::remove_file(payload(&item.id));
+    crate::notify::added(&done, title);
+    Next::Done
+}
+
+/// Looks for an upload that got no answer. The server may still be busy taking it, so "not there" only counts after
+/// [LOOK_MS] of looking, or when it was sent long ago.
+async fn look(client: &crate::api::Client, item: &Item, sent_at: i64, data: &[u8]) -> anyhow::Result<Arrived> {
+    if let Some(i) = update(&item.id, |i| {
+        i.status = Status::Consuming;
+        i.message = Some(t("Checking whether it arrived").into());
+    }) {
+        crate::notify::progress(&i, false);
+    }
+    let sums = find_upload::sums(data);
+    let until = if now() - sent_at > LONG_AGO_MS { 0 } else { now() + LOOK_MS };
+    loop {
+        let others: Vec<String> = items().into_iter().filter(|i| i.id != item.id).filter_map(|i| i.task_id).collect();
+        let found = client.find_upload(sent_at / 1000, &item.file_name, &sums, &others).await?;
+        // (Removed meanwhile: nothing is sent.)
+        if found != Arrived::No || now() >= until || get(&item.id).is_none() {
+            return Ok(found);
+        }
+        tokio::time::sleep(Duration::from_secs(10)).await;
+    }
+}
+
+/// After `e`, with the file sent `whole` or not, the server may have it. A refusal by Paperless itself says that it doesn't.
+fn may_have_arrived(e: &anyhow::Error, whole: bool) -> bool {
+    whole
+        && match e.downcast_ref::<PaperlessError>() {
+            // Sent, and then nothing.
+            None => true,
+            // An answer without the task, or from something in between that got none itself.
+            Some(p) => matches!(p.kind, Kind::NoAnswer | Kind::NoUploadTask | Kind::NotPaperless) || matches!(p.code, Some(502 | 504)),
+        }
+}
+
 fn handle_error(item: &Item, e: anyhow::Error) -> Next {
     let p = crate::api::classify(&e);
-    let permanent = e.downcast_ref::<PaperlessError>().is_some()
+    // The page of a proxy or of the Wi-Fi that wants a sign-in first: later it may go through (looked for first, as ever).
+    let in_between = p.kind == Kind::NotPaperless && matches!(p.code, Some(401 | 403));
+    let permanent = !in_between
+        && e.downcast_ref::<PaperlessError>().is_some()
         && matches!(p.kind, Kind::BadToken | Kind::Forbidden | Kind::TooLarge | Kind::Unexpected | Kind::NotFound | Kind::NotPaperless | Kind::CleartextBlocked | Kind::TooOld | Kind::NoUploadTask | Kind::DifferentServer | Kind::TooManyRedirects | Kind::SentOn);
     if permanent {
         return fail(item, &p.message());
@@ -773,6 +881,18 @@ mod tests {
             (s.items, s.loaded) = (vec![], false);
         }
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn what_may_have_arrived() {
+        let e = |k, code| anyhow::Error::new(PaperlessError::with(k, None, code));
+        for e in [anyhow::anyhow!("cut off"), e(Kind::NoAnswer, None), e(Kind::NoUploadTask, None), e(Kind::NotPaperless, Some(200)), e(Kind::NotPaperless, Some(401)), e(Kind::Server, Some(502)), e(Kind::Server, Some(504))] {
+            assert!(may_have_arrived(&e, true), "{e:?}");
+            assert!(!may_have_arrived(&e, false), "{e:?}");
+        }
+        for e in [e(Kind::Server, Some(500)), e(Kind::TooLarge, Some(413)), e(Kind::SentOn, None), e(Kind::BadToken, Some(401))] {
+            assert!(!may_have_arrived(&e, true), "{e:?}");
+        }
     }
 
     /// Only what is over is removed: a folder or a file that can't be read now stays, and comes back later.

@@ -36,7 +36,7 @@ fn notice(icon: &str, text: &str, warn: bool) -> gtk::Box {
     let i = gtk::Image::from_icon_name(icon);
     i.add_css_class(if warn { "error-text" } else { "accent-text" });
     b.append(&i);
-    b.append(&gtk::Label::builder().label(text).wrap(true).xalign(0.0).hexpand(true).css_classes(["caption", "dim-label"]).build());
+    b.append(&gtk::Label::builder().label(text).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).hexpand(true).css_classes(["caption", "dim-label"]).build());
     b
 }
 
@@ -54,7 +54,7 @@ fn form(win: &Window, pushed: bool) -> (gtk::Widget, ()) {
     let brand = widgets::label("VKNXWORKS · CTRL");
     brand.set_margin_top(12);
     col.append(&brand);
-    col.append(&gtk::Label::builder().label(if pushed { t("Add a server") } else { "PaperCtrl" }).xalign(0.0).wrap(true).css_classes(["title-1"]).build());
+    col.append(&gtk::Label::builder().label(if pushed { t("Add a server") } else { "PaperCtrl" }).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["title-1"]).build());
     col.append(&widgets::text(t("Connect to your Paperless-ngx server with the address you'd open in a browser."), &["dim-label"]));
 
     let entry = |label: &str, placeholder: &str, purpose: gtk::InputPurpose| -> adw::EntryRow {
@@ -114,6 +114,7 @@ fn form(win: &Window, pushed: bool) -> (gtk::Widget, ()) {
     let m_tok = gtk::ToggleButton::builder().label(t("API token")).group(&m_pw).build();
     method.append(&m_pw);
     method.append(&m_tok);
+    widgets::stack_when_tight(&method, 48);
     col.append(&method);
 
     let pw_box = gtk::Box::new(gtk::Orientation::Vertical, 10);
@@ -145,7 +146,7 @@ fn form(win: &Window, pushed: bool) -> (gtk::Widget, ()) {
     tok_box.append(&tok_list);
     tok_box.append(&widgets::text(t("Use a token if you sign in to Paperless with single sign-on (SSO), or if you'd rather not enter your password here. In the Paperless web app, open your profile picture → My Profile, and copy or generate the API Auth Token."), &["caption", "dim-label"]));
     col.append(&tok_box);
-    let error = gtk::Label::builder().wrap(true).xalign(0.0).css_classes(["error-text"]).visible(false).build();
+    let error = gtk::Label::builder().wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).css_classes(["error-text"]).visible(false).build();
     col.append(&error);
     {
         let (pb, tb, e) = (pw_box.clone(), tok_box.clone(), error.clone());

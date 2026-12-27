@@ -9,6 +9,7 @@
 pub mod dial;
 pub mod connect;
 pub mod docs;
+pub mod find_upload;
 pub mod models;
 pub mod tls;
 
@@ -222,6 +223,8 @@ pub fn server_message(body: &str) -> Option<String> {
 pub fn error_for(code: u16, body: &str) -> PaperlessError {
     let detail = server_message(body);
     let kind = match code {
+        // A proxy's or the Wi-Fi's page: Paperless says it in JSON.
+        401 | 403 if body.trim_start().starts_with('<') => Kind::NotPaperless,
         401 => Kind::BadToken,
         403 => Kind::Forbidden,
         404 => Kind::NotFound,
@@ -232,6 +235,12 @@ pub fn error_for(code: u16, body: &str) -> PaperlessError {
         _ => Kind::Unexpected,
     };
     PaperlessError::with(kind, detail, Some(code))
+}
+
+/// Paperless itself refuses the token: it says why in JSON ({"detail": ...}). A 401 of something in between doesn't
+/// count: the token may be good.
+fn refusal(code: u16, body: &str) -> bool {
+    code == 401 && serde_json::from_str::<Value>(body).is_ok_and(|v| v.get("detail").is_some())
 }
 
 /// True when `url` is the server at `base`: same host and port, or an http → https upgrade on the
@@ -311,6 +320,20 @@ pub struct Client {
     slow: reqwest::Client,
     changes: reqwest::Client,
     slow_changes: reqwest::Client,
+    /// How far the server's clock is before the phone's, in seconds, by its last answer.
+    ahead: std::sync::Arc<std::sync::Mutex<Option<i64>>>,
+    /// Of a saved server ([Client::saved]).
+    sign_in: Option<std::sync::Arc<SignIn>>,
+}
+
+/// What the server said to a saved token.
+#[derive(Default)]
+struct SignIn {
+    /// The token as it stands in the file (refused.rs).
+    stored: String,
+    /// When it was taken last, and how often a request that went ahead ended.
+    said: std::sync::Mutex<(Option<std::time::Instant>, u32)>,
+    ahead: tokio::sync::Mutex<()>,
 }
 
 pub type Query<'a> = &'a [(&'a str, String)];
@@ -326,6 +349,55 @@ impl Client {
             slow: http_client(base, pin.clone(), Follow::Reads, 600),
             changes: http_client(base, pin.clone(), Follow::Changes, 60),
             slow_changes: http_client(base, pin, Follow::Changes, 600),
+            ahead: Default::default(),
+            sign_in: None,
+        }
+    }
+
+    /// With the saved token as it stands in the file.
+    pub fn saved(self, stored: &str) -> Client {
+        Client { sign_in: Some(std::sync::Arc::new(SignIn { stored: stored.into(), ..Default::default() })), ..self }
+    }
+
+    /// The server refused exactly this token before: it isn't sent again by itself.
+    fn known_refused(&self) -> Result<()> {
+        match &self.sign_in {
+            Some(s) if crate::refused::is(&self.server_id, &s.stored) => Err(PaperlessError::with(Kind::BadToken, None, Some(401)).into()),
+            _ => Ok(()),
+        }
+    }
+
+    /// Before a request. When the token wasn't taken lately, one question goes ahead (while the guard lives) and the others
+    /// wait for its answer: a wrong one goes out once. (Nobody waits for a change or a long one.)
+    async fn turn(&self, waits: bool) -> Result<Option<tokio::sync::MutexGuard<'_, ()>>> {
+        self.known_refused()?;
+        let Some(s) = self.sign_in.as_ref().filter(|_| waits) else { return Ok(None) };
+        let said = || *s.said.lock().unwrap_or_else(|e| e.into_inner());
+        let before = said();
+        if before.0.is_some_and(|t| t.elapsed().as_secs() < 60) {
+            return Ok(None);
+        }
+        let ahead = s.ahead.lock().await;
+        self.known_refused()?;
+        // (Taken, or not reached: nobody waits for that one by one.)
+        Ok(if said().1 != before.1 { None } else { Some(ahead) })
+    }
+
+    /// The server answered with `code`, or not at all.
+    fn told(&self, code: Option<u16>, body: &str) {
+        let Some(s) = &self.sign_in else { return };
+        let ok = code.is_some_and(|c| (200..300).contains(&c)) && !body.trim_start().starts_with('<');
+        let first = {
+            let mut said = s.said.lock().unwrap_or_else(|e| e.into_inner());
+            said.1 += 1;
+            if ok { said.0.replace(std::time::Instant::now()).is_none() } else { false }
+        };
+        if first {
+            crate::refused::forget(&self.server_id);
+        } else if code.is_some_and(|c| refusal(c, body)) && self.known_refused().is_ok() {
+            s.said.lock().unwrap_or_else(|e| e.into_inner()).0 = None;
+            crate::refused::remember(&self.server_id, &s.stored);
+            crate::notify::post_refused();
         }
     }
 
@@ -339,6 +411,10 @@ impl Client {
             }
         }
         u
+    }
+
+    pub fn server_ahead(&self) -> Option<i64> {
+        self.ahead.lock().ok().and_then(|a| *a)
     }
 
     fn accept(&self) -> String {
@@ -358,10 +434,22 @@ impl Client {
 
     /// Sends `req` and parses a successful JSON answer, or turns an error answer into a PaperlessError.
     pub async fn execute(&self, req: reqwest::RequestBuilder) -> Result<Value> {
-        let resp = req.send().await.map_err(not_sent)?;
+        self.known_refused()?;
+        self.answered(req).await
+    }
+
+    async fn answered(&self, req: reqwest::RequestBuilder) -> Result<Value> {
+        let resp = req.send().await.map_err(|e| {
+            self.told(None, "");
+            not_sent(e)
+        })?;
         let code = resp.status().as_u16();
         let ok = resp.status().is_success();
+        if let Ok(mut a) = self.ahead.lock() {
+            *a = resp.headers().get("date").and_then(|d| d.to_str().ok()).and_then(find_upload::http_date).map(|d| d - crate::fmt::now());
+        }
         let text = resp.text().await?;
+        self.told(Some(code), &text);
         if ok {
             if text.trim().is_empty() {
                 return Ok(Value::Object(Default::default()));
@@ -377,7 +465,8 @@ impl Client {
     }
 
     pub async fn get(&self, path: &str, query: Query<'_>) -> Result<Value> {
-        self.execute(self.request(reqwest::Method::GET, self.url(path, query), false)).await
+        let _ahead = self.turn(true).await?;
+        self.answered(self.request(reqwest::Method::GET, self.url(path, query), false)).await
     }
 
     pub async fn post(&self, path: &str, body: &Value) -> Result<Value> {
@@ -397,6 +486,7 @@ impl Client {
     pub async fn download(&self, url: url::Url, target: &std::path::Path, progress: impl Fn(f64) + Send) -> Result<()> {
         use futures_util::StreamExt;
         use tokio::io::AsyncWriteExt;
+        self.known_refused()?;
         let resp = self.slow.get(url).header("Authorization", format!("Token {}", self.token)).header("Accept", "*/*").send().await?;
         if !resp.status().is_success() {
             let code = resp.status().as_u16();
@@ -427,6 +517,7 @@ impl Client {
 
     /// GET of raw bytes (thumbnails), with the token.
     pub async fn bytes(&self, path: &str, query: Query<'_>) -> Result<Vec<u8>> {
+        self.known_refused()?;
         let resp = self.http.get(self.url(path, query)).header("Authorization", format!("Token {}", self.token)).header("Accept", "*/*").send().await?;
         if !resp.status().is_success() {
             let code = resp.status().as_u16();
@@ -532,5 +623,19 @@ mod redirect_tests {
             assert!(c.execute(c.request(m.clone(), c.url("old", &[]), false)).await.is_ok());
             assert_eq!(*seen.lock().unwrap(), [format!("{m} /api/old"), format!("{m} /api/new")]);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_paperless_refuses() {
+        assert!(refusal(401, r#"{"detail": "Invalid token."}"#));
+        for body in ["", "Unauthorized", "<html>401</html>", r#"{"error": "sign in to the Wi-Fi"}"#, r#""detail""#] {
+            assert!(!refusal(401, body), "{body}");
+        }
+        assert!(!refusal(403, r#"{"detail": "You do not have permission to perform this action."}"#));
     }
 }

@@ -107,7 +107,7 @@ pub fn open(win: &Window) {
                 let pic = gtk::Picture::builder().content_fit(gtk::ContentFit::Contain).can_shrink(true).build();
                 pic.set_size_request(140, 194);
                 card.set_child(Some(&pic));
-                let blank = gtk::Label::builder().label(t("A very minimalist document? 🤔")).css_classes(["chip", "egg-chip"]).halign(gtk::Align::Center).valign(gtk::Align::Start).margin_top(8).visible(false).wrap(true).justify(gtk::Justification::Center).build();
+                let blank = gtk::Label::builder().label(t("A very minimalist document? 🤔")).css_classes(["chip", "egg-chip"]).halign(gtk::Align::Center).valign(gtk::Align::Start).margin_top(8).visible(false).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).justify(gtk::Justification::Center).build();
                 card.add_overlay(&blank);
                 card.add_overlay(&gtk::Label::builder().label(format!("{:02}", i + 1)).css_classes(["chip", "chip-accent"]).halign(gtk::Align::Start).valign(gtk::Align::End).margin_start(8).margin_bottom(8).build());
                 preview_into(&pic, pg.clone(), 600, Some(blank));
@@ -466,7 +466,7 @@ pub fn page_edit(win: &Window, id: &str) {
     filters.add_css_class("filter-chips");
     filters.set_margin_start(12);
     filters.set_margin_end(12);
-    root.append(&gtk::ScrolledWindow::builder().vscrollbar_policy(gtk::PolicyType::Never).child(&filters).build());
+    root.append(&gtk::ScrolledWindow::builder().vscrollbar_policy(gtk::PolicyType::Never).hscrollbar_policy(gtk::PolicyType::External).child(&filters).build());
     let draw_filters: Rc<dyn Fn()> = {
         let (filters, current) = (filters.clone(), current.clone());
         let me: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::new(RefCell::new(None));
@@ -507,7 +507,7 @@ pub fn page_edit(win: &Window, id: &str) {
     tools.set_margin_end(8);
     tools.set_margin_top(8);
     tools.set_margin_bottom(8);
-    root.append(&gtk::ScrolledWindow::builder().vscrollbar_policy(gtk::PolicyType::Never).child(&tools).build());
+    root.append(&gtk::ScrolledWindow::builder().vscrollbar_policy(gtk::PolicyType::Never).hscrollbar_policy(gtk::PolicyType::External).child(&tools).build());
     let tool = |icon: &str, label: &str, danger: bool, f: Box<dyn Fn()>| {
         let b = gtk::Button::builder().css_classes(["flat", "page-tool"]).build();
         let c = gtk::Box::new(gtk::Orientation::Vertical, 2);

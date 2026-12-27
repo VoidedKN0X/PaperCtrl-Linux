@@ -47,10 +47,11 @@ pub fn open(win: &Window) {
             let head = gtk::Box::builder().spacing(16).margin_start(18).margin_end(18).margin_top(14).margin_bottom(14).build();
             let badge = gtk::Label::builder().label(server.initials()).css_classes(["profile-big"]).build();
             badge.set_size_request(68, 68);
+            badge.set_valign(gtk::Align::Center);
             head.append(&badge);
             let names = gtk::Box::new(gtk::Orientation::Vertical, 4);
             names.set_valign(gtk::Align::Center);
-            names.append(&gtk::Label::builder().label(&server.display_name).xalign(0.0).wrap(true).css_classes(["title-2"]).build());
+            names.append(&gtk::Label::builder().label(&server.display_name).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["title-2"]).build());
             names.append(&gtk::Label::builder().label(&address).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["mono", "dim-label"]).build());
             let mut extra = vec![];
             if server.username != server.display_name {
@@ -63,7 +64,7 @@ pub fn open(win: &Window) {
                 extra.push(t("Administrator").into());
             }
             if !extra.is_empty() {
-                names.append(&gtk::Label::builder().label(extra.join(" · ").to_uppercase()).xalign(0.0).wrap(true).css_classes(["status-text", "dim-label"]).build());
+                names.append(&gtk::Label::builder().label(extra.join(" · ").to_uppercase()).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["status-text", "dim-label"]).build());
             }
             head.append(&names);
             body.append(&head);
@@ -113,7 +114,7 @@ pub fn open(win: &Window) {
             sub.set_margin_end(20);
             body.append(&sub);
             for s in [t("Google-free · Telemetry-free · arm64").to_uppercase(), f("PaperCtrl {v} · VKNXWorks", &[("v", &env!("CARGO_PKG_VERSION"))]).to_uppercase()] {
-                body.append(&gtk::Label::builder().label(s).css_classes(["ctrl-label"]).margin_top(10).build());
+                body.append(&gtk::Label::builder().label(s).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).justify(gtk::Justification::Center).css_classes(["ctrl-label"]).margin_top(10).margin_start(20).margin_end(20).build());
             }
         }
     };

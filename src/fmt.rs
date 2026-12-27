@@ -68,7 +68,7 @@ pub fn instant(iso: Option<&str>) -> Option<i64> {
 }
 
 fn fmt_local(ts: i64, pattern: &str) -> String {
-    glib::DateTime::from_unix_local(ts).ok().and_then(|d| d.format(pattern).ok()).map(|s| s.trim().to_string()).unwrap_or_default()
+    glib::DateTime::from_unix_local(ts).ok().map(|d| crate::i18n::format_date(&d, pattern).trim().to_string()).unwrap_or_default()
 }
 
 /// "12 May 2025" from Unix seconds.

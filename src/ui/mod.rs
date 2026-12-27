@@ -11,6 +11,7 @@ pub mod cover;
 pub mod covered;
 pub mod lock;
 pub mod meta;
+mod month;
 pub mod organise;
 pub mod pages;
 pub mod queue_screen;

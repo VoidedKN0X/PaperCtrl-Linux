@@ -45,7 +45,12 @@ pub fn metadata(force: bool, on: impl Fn(Rc<Metadata>) + 'static) {
 /// Like [metadata] without a forced reload, and `failed` hears why when nothing is cached and the
 /// server can't be asked (a screen that needs the tags first can then say so instead of waiting).
 pub fn metadata_or(on: impl Fn(Rc<Metadata>) + 'static, failed: impl Fn(String) + 'static) {
-    let Some(s) = servers::active() else { return };
+    let Some(s) = servers::active() else {
+        if let Some(why) = servers::active_unread() {
+            failed(why.into());
+        }
+        return;
+    };
     if let Some(m) = crate::data::metadata::cached(&s.server.id) {
         on(Rc::new((*m).clone()));
         return;
@@ -155,7 +160,18 @@ impl ListModel {
 
     fn fetch(self: &Rc<Self>, reset: bool) {
         let Some(session) = servers::active() else {
-            self.state.borrow_mut().loading = false;
+            let why = servers::active_unread();
+            {
+                let mut s = self.state.borrow_mut();
+                s.loading = false;
+                s.refreshing = false;
+                if why.is_none() {
+                    return;
+                }
+                s.loaded = true;
+                s.error = why.map(str::to_string);
+            }
+            self.notify();
             return;
         };
         let params = self.params();
@@ -345,7 +361,10 @@ pub fn thumbnail(doc: &Document, width: i32, height: i32) -> gtk::Widget {
         let max = (width.max(height).max(1) * 3) as usize;
         let Ok(Some(img)) = rt::run(async move {
             let bytes = c.thumbnail(id).await?;
-            Ok::<_, anyhow::Error>(tokio::task::spawn_blocking(move || crate::pdf::decode_bytes_max(&bytes, max).ok()).await.ok().flatten())
+            Ok::<_, anyhow::Error>(tokio::task::spawn_blocking(move || {
+                let _turn = crate::picsize::turn_for(&bytes);
+                crate::pdf::decode_bytes_max(&bytes, max).ok()
+            }).await.ok().flatten())
         })
         .await
         else {
@@ -481,7 +500,7 @@ pub fn row(doc: &Document, md: &Metadata, selected: bool, selecting: bool) -> gt
         col.append(&gtk::Label::builder().label(meta.join("  ·  ")).xalign(0.0).wrap(true).css_classes(["caption", "dim-label"]).build());
     }
     if let Some(h) = doc.search_hit.as_ref().and_then(|h| h.highlights.as_deref()).filter(|h| !h.trim().is_empty()) {
-        let l = gtk::Label::builder().xalign(0.0).wrap(true).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["caption"]).build();
+        let l = gtk::Label::builder().xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["caption"]).build();
         l.set_markup(&highlights(h));
         col.append(&l);
     }
@@ -525,7 +544,7 @@ pub fn card(doc: &Document, md: &Metadata, selected: bool, selecting: bool) -> g
     col.set_margin_top(10);
     col.set_margin_bottom(12);
     col.append(&gtk::Label::builder().label(meta_line(doc, false)).xalign(0.0).css_classes(["status-text", "dim-label"]).ellipsize(gtk::pango::EllipsizeMode::End).build());
-    col.append(&gtk::Label::builder().label(if doc.title.trim().is_empty() { format!("#{}", doc.id) } else { doc.title.clone() }).xalign(0.0).wrap(true).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["heading"]).build());
+    col.append(&gtk::Label::builder().label(if doc.title.trim().is_empty() { format!("#{}", doc.id) } else { doc.title.clone() }).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["heading"]).build());
     col.append(&gtk::Label::builder().label(md.correspondent(doc.correspondent).map(|o| o.name.clone()).unwrap_or_default()).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["caption", "dim-label"]).build());
     if let Some(tr) = tag_row(&doc.tags, md, 2) {
         col.append(&tr);

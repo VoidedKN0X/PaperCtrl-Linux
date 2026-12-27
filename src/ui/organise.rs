@@ -102,7 +102,7 @@ fn stats_view(s: &Statistics) -> gtk::Box {
         parts.push(f("{n} in the inbox", &[("n", &crate::fmt::grouped(i))]));
     }
     parts.push(f("{n} characters", &[("n", &compact(s.character_count))]));
-    below.append(&gtk::Label::builder().label(parts.join(" · ")).xalign(0.0).wrap(true).css_classes(["hero-mono"]).build());
+    below.append(&gtk::Label::builder().label(parts.join(" · ")).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["hero-mono"]).build());
     hero.set_margin_bottom(8);
     b.append(&hero);
     let card = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -263,7 +263,7 @@ fn object_list(win: &Window, kind: Kind) {
                 row.append(&widgets::color_dot(it.color.as_deref().or(Some("#7A7E87")), 10));
                 let col = gtk::Box::new(gtk::Orientation::Vertical, 2);
                 col.set_hexpand(true);
-                col.append(&gtk::Label::builder().label(&it.name).xalign(0.0).wrap(true).css_classes(["heading"]).build());
+                col.append(&gtk::Label::builder().label(&it.name).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["heading"]).build());
                 let mut sub = vec![];
                 if let Some(c) = it.count {
                     sub.push(p("{n} document", "{n} documents", c, &[]));
@@ -275,7 +275,7 @@ fn object_list(win: &Window, kind: Kind) {
                     sub.push(d.clone());
                 }
                 if !sub.is_empty() {
-                    col.append(&gtk::Label::builder().label(sub.join("  ·  ")).xalign(0.0).wrap(true).css_classes(["caption", "dim-label"]).build());
+                    col.append(&gtk::Label::builder().label(sub.join("  ·  ")).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["caption", "dim-label"]).build());
                 }
                 row.append(&col);
                 if kind == Kind::Views {
@@ -717,7 +717,7 @@ fn failed_imports(win: &Window) {
                 let card = gtk::Box::new(gtk::Orientation::Vertical, 4);
                 card.add_css_class("ctrl-card");
                 let top = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-                top.append(&gtk::Label::builder().label(it.file_name.clone().unwrap_or_else(|| t("File without a name").into())).xalign(0.0).hexpand(true).wrap(true).css_classes(["heading"]).build());
+                top.append(&gtk::Label::builder().label(it.file_name.clone().unwrap_or_else(|| t("File without a name").into())).xalign(0.0).hexpand(true).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["heading"]).build());
                 let (d, id) = (dismiss.clone(), it.id);
                 top.append(&widgets::icon_button("window-close-symbolic", t("Dismiss"), move |_| d(vec![id])));
                 card.append(&top);
@@ -725,7 +725,7 @@ fn failed_imports(win: &Window) {
                     card.append(&gtk::Label::builder().label(crate::fmt::date_time(c)).xalign(0.0).css_classes(["mono", "caption", "dim-label"]).build());
                 }
                 let why = it.message.clone().or_else(|| it.duplicate_of.as_ref().map(|d| f("It is a duplicate of document #{n}.", &[("n", d)]))).unwrap_or_else(|| t("Paperless didn't say why.").into());
-                card.append(&gtk::Label::builder().label(why).xalign(0.0).wrap(true).selectable(true).css_classes(["caption"]).build());
+                card.append(&gtk::Label::builder().label(why).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).selectable(true).css_classes(["caption"]).build());
                 if let Some(dup) = it.duplicate_of.as_ref().and_then(|d| d.parse::<i64>().ok()) {
                     let b = gtk::Button::builder().label(t("Open that document")).css_classes(["flat"]).halign(gtk::Align::Start).build();
                     let w = win.clone();
@@ -812,7 +812,7 @@ fn bundles(win: &Window) {
                     Some(e) => f("Expires {date}", &[("date", &crate::fmt::date(e))]),
                     None => t("Never expires").into(),
                 });
-                let l = gtk::Label::builder().label(parts.join("  ·  ")).xalign(0.0).wrap(true).css_classes(["caption"]).build();
+                let l = gtk::Label::builder().label(parts.join("  ·  ")).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["caption"]).build();
                 l.add_css_class(if b.is_failed() { "error-text" } else { "dim-label" });
                 card.append(&l);
                 if b.is_failed() {
@@ -822,7 +822,7 @@ fn bundles(win: &Window) {
                         Some(o) => Some(o.to_string()),
                     };
                     if let Some(w) = why {
-                        card.append(&gtk::Label::builder().label(w.chars().take(300).collect::<String>()).xalign(0.0).wrap(true).selectable(true).css_classes(["caption"]).build());
+                        card.append(&gtk::Label::builder().label(w.chars().take(300).collect::<String>()).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).selectable(true).css_classes(["caption"]).build());
                     }
                 }
                 let actions = gtk::Box::new(gtk::Orientation::Horizontal, 2);
@@ -955,12 +955,12 @@ pub fn open_offline(win: &Window) {
                 let c2 = gtk::Box::new(gtk::Orientation::Vertical, 2);
                 c2.set_hexpand(true);
                 let title = e.as_ref().map(|e| e.doc.title.clone()).filter(|x| !x.trim().is_empty()).unwrap_or_else(|| f("Document #{n}", &[("n", &id)]));
-                c2.append(&gtk::Label::builder().label(title).xalign(0.0).wrap(true).css_classes(["heading"]).build());
+                c2.append(&gtk::Label::builder().label(title).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["heading"]).build());
                 let sub = match &e {
                     None => t("This kept copy can't be opened any more.").to_string(),
                     Some(e) => format!("{}  ·  {}", f("Saved {date}", &[("date", &crate::fmt::date_ts(e.saved_at / 1000))]), crate::fmt::bytes(e.size)),
                 };
-                let l = gtk::Label::builder().label(sub).xalign(0.0).wrap(true).css_classes(["caption"]).build();
+                let l = gtk::Label::builder().label(sub).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["caption"]).build();
                 l.add_css_class(if e.is_none() { "error-text" } else { "dim-label" });
                 c2.append(&l);
                 card.append(&c2);

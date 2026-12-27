@@ -118,7 +118,7 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
 /// Shown instead of the scan and upload buttons while the encrypted queue or scanned pages can't be
 /// opened. Nothing is deleted: "Try again" asks for the key once more, "Start empty" sets them aside.
 fn unreadable_notice(win: &Window, col: &gtk::Box, q: bool, s: bool) {
-    col.append(&gtk::Label::builder().label(t("Can't open what's waiting on this phone")).wrap(true).xalign(0.0).css_classes(["title-3"]).build());
+    col.append(&gtk::Label::builder().label(t("Can't open what's waiting on this phone")).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).css_classes(["title-3"]).build());
     col.append(&widgets::text(
         if q && s {
             t("Your scanned pages and your upload queue are stored encrypted on this phone, and the key that opens them isn't available right now. Nothing has been deleted, and nothing new can be scanned or queued until this is sorted out. Everything on your Paperless server is untouched.")

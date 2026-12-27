@@ -16,6 +16,7 @@ use gtk::gdk_pixbuf;
 use gtk::gdk_pixbuf::prelude::*;
 use gtk::glib;
 
+use crate::picsize;
 use crate::scan::engine::Rgba;
 
 unsafe extern "C" {
@@ -152,8 +153,14 @@ impl Pdf {
 
 // ---------------------------------------------------------------- images
 
+/// Whether a picture has more pixels than PaperCtrl opens (one that is damaged hasn't).
+pub fn too_large(path: &Path) -> bool {
+    !picsize::file_opens(path, picsize::OWN) && std::fs::read(path).is_ok_and(|b| picsize::size(&b).is_some_and(|(w, h)| !picsize::fits(w, h, picsize::OWN)))
+}
+
 /// Decodes an image file (JPEG, PNG, HEIC, WebP…) with its EXIF rotation applied.
 pub fn decode(path: &Path, max_side: Option<usize>) -> Result<Rgba> {
+    anyhow::ensure!(picsize::file_opens(path, picsize::OWN), "too large, or not a picture");
     let pb = gdk_pixbuf::Pixbuf::from_file(path)?;
     let pb = pb.apply_embedded_orientation().unwrap_or(pb);
     let pb = match max_side {
@@ -172,6 +179,7 @@ pub fn decode_bytes(bytes: &[u8]) -> Result<Rgba> {
 
 /// Like decode_bytes, scaled down (if larger) so its longer side is at most `max_side` pixels.
 pub fn decode_bytes_max(bytes: &[u8], max_side: usize) -> Result<Rgba> {
+    anyhow::ensure!(picsize::opens(bytes, picsize::OWN), "too large, or not a picture");
     let loader = gdk_pixbuf::PixbufLoader::new();
     loader.write(bytes)?;
     loader.close()?;
@@ -291,4 +299,26 @@ pub fn write_pdf(target: &Path, count: usize, dpi: u32, mut page: impl FnMut(usi
 pub fn page_from_image(path: &Path, max_side: usize, quality: u8) -> Result<JpegPage> {
     let img = decode(path, Some(max_side))?;
     Ok(JpegPage { jpeg: jpeg(&img, quality)?, width: img.width, height: img.height })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_picture_that_is_too_large_is_never_decoded() {
+        let png = |w: u32, h: u32| [b"\x89PNG\r\n\x1a\n\0\0\0\x0DIHDR".as_slice(), &w.to_be_bytes(), &h.to_be_bytes(), &[8, 0, 0, 0, 0]].concat();
+        let p = std::env::temp_dir().join(format!("paperctrl-size-{}.png", std::process::id()));
+        for (b, large) in [(png(60000, 60000), true), (png(9000, 7000), false), (b"hello".to_vec(), false), (vec![], false)] {
+            std::fs::write(&p, &b).unwrap();
+            assert_eq!(too_large(&p), large);
+            assert!(decode(&p, Some(100)).is_err() && decode_bytes(&b).is_err());
+        }
+        std::fs::remove_file(&p).unwrap();
+        assert!(!too_large(&p));
+        // A real one, made smaller.
+        let img = Rgba { width: 40, height: 20, px: vec![200; 40 * 20 * 4] };
+        let j = jpeg(&img, 90).unwrap();
+        assert_eq!(decode_bytes_max(&j, 10).map(|i| (i.width, i.height)).unwrap(), (10, 5));
+    }
 }

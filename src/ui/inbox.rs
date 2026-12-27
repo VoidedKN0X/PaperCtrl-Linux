@@ -36,7 +36,7 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["doc-list"]).build();
     let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let (hero, number, trailing, below) = widgets::hero(t("To sort"), Some(""));
-    let hero_text = gtk::Label::builder().xalign(0.0).wrap(true).css_classes(["hero-mono"]).build();
+    let hero_text = gtk::Label::builder().xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["hero-mono"]).build();
     below.append(&hero_text);
     col.append(&hero);
     col.append(&list);
@@ -122,7 +122,7 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
                 stack.set_visible_child_name("loading");
             } else if st.items.is_empty() && st.error.is_some() {
                 let mr = model.clone();
-                stack.add_named(&widgets::empty_with_button("network-offline-symbolic", t("Couldn't load this"), st.error.as_deref(), t("Retry"), move || mr.refresh()), Some("empty"));
+                stack.add_named(&widgets::load_failed(st.error.as_deref().unwrap_or_default(), move || mr.refresh()), Some("empty"));
                 stack.set_visible_child_name("empty");
             } else if st.items.is_empty() {
                 stack.add_named(&widgets::empty("paper-done-all-symbolic", t("Inbox zero"), Some(t("Every document is sorted. New ones show up here."))), Some("empty"));
@@ -224,7 +224,7 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
                             f();
                         }
                     };
-                    stack.add_named(&widgets::empty_with_button("network-offline-symbolic", t("Couldn't load this"), Some(why.as_str()), t("Retry"), retry), Some("empty"));
+                    stack.add_named(&widgets::load_failed(&why, retry), Some("empty"));
                     stack.set_visible_child_name("empty");
                 }
             };
@@ -290,6 +290,7 @@ pub fn quick_edit(win: &Window, doc: Document, md: Rc<Metadata>, on_saved: impl 
     buttons.set_margin_top(12);
     buttons.set_margin_bottom(16);
     buttons.set_homogeneous(true);
+    widgets::stack_when_tight(&buttons, 40);
     let on_saved = Rc::new(on_saved);
     let save: Rc<dyn Fn(bool)> = {
         let (win, d, edit, doc, on_saved, buttons, md) = (win.clone(), d.clone(), edit.clone(), doc.clone(), on_saved.clone(), buttons.clone(), md.clone());

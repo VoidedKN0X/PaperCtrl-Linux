@@ -67,6 +67,7 @@ impl Window {
             .height_request(294)
             .build();
         crate::ui::cover::install(&win, &toasts);
+        crate::rt::watch_touch(&win);
         // With background work on (uploads, the inbox reminder, ntfy), closing the window keeps it running.
         win.connect_close_request(|w| {
             if crate::notify::keeps_running() {

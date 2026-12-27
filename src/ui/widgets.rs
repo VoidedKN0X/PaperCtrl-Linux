@@ -91,7 +91,7 @@ impl Group {
         title_l.set_visible(title.is_some());
         let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
         list.add_css_class("group-body");
-        let footer = gtk::Label::builder().wrap(true).xalign(0.0).css_classes(["group-footer"]).visible(false).build();
+        let footer = gtk::Label::builder().wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).css_classes(["group-footer"]).visible(false).build();
         root.append(&title_l);
         root.append(&list);
         root.append(&footer);
@@ -241,7 +241,7 @@ pub fn choose<T: Clone + PartialEq + 'static>(win: &Window, title: &str, body: O
     body_box.set_margin_end(12);
     body_box.set_margin_bottom(18);
     if let Some(b) = body {
-        body_box.append(&gtk::Label::builder().label(b).wrap(true).xalign(0.0).css_classes(["dim-label"]).build());
+        body_box.append(&gtk::Label::builder().label(b).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).css_classes(["dim-label"]).build());
     }
     body_box.append(&list);
     let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).max_content_height(560).child(&body_box).build();
@@ -303,9 +303,25 @@ pub fn empty(icon: &str, title: &str, body: Option<&str>) -> adw::StatusPage {
 pub fn empty_with_button(icon: &str, title: &str, body: Option<&str>, button: &str, on: impl Fn() + 'static) -> adw::StatusPage {
     let s = empty(icon, title, body);
     let b = gtk::Button::builder().label(button).halign(gtk::Align::Center).css_classes(["pill", "suggested-action"]).build();
-    b.connect_clicked(move |_| on());
+    b.connect_clicked(move |_| {
+        // Somebody asked for it: a sign-in that was refused goes out once more.
+        crate::refused::start_anew();
+        on();
+    });
     s.set_child(Some(&b));
     s
+}
+
+/// Something couldn't be loaded, because of `why`: with "Retry", or "Sign in" when only that helps.
+pub fn load_failed(why: &str, retry: impl Fn() + 'static) -> adw::StatusPage {
+    if why == t(crate::data::servers::DAMAGED) {
+        return empty_with_button("dialog-warning-symbolic", t("Couldn't load this"), Some(why), t("Sign in"), || {
+            if let Some(w) = Window::current() {
+                crate::ui::setup::open(&w);
+            }
+        });
+    }
+    empty_with_button("network-offline-symbolic", t("Couldn't load this"), Some(why), t("Retry"), retry)
 }
 
 pub fn loading() -> gtk::Widget {
@@ -353,6 +369,9 @@ pub fn cta(label: &str, icon: Option<&str>, on: impl Fn(&gtk::Button) + 'static)
 /// A header button with an icon and a tooltip.
 pub fn icon_button(icon: &str, tooltip: &str, on: impl Fn(&gtk::Button) + 'static) -> gtk::Button {
     let b = gtk::Button::builder().icon_name(icon).tooltip_text(tooltip).css_classes(["flat"]).build();
+    if icon == "view-refresh-symbolic" {
+        b.connect_clicked(|_| crate::refused::start_anew());
+    }
     b.connect_clicked(on);
     b
 }
@@ -607,16 +626,17 @@ pub fn picker(win: &Window, title: &str, options: Vec<PickOption>, selected: Vec
 /// A calendar to pick a day (yyyy-mm-dd), starting on `initial` or today.
 pub fn pick_date(win: &Window, title: &str, initial: Option<&str>, on: impl Fn(String) + 'static) {
     let d = adw::Dialog::builder().title(title).content_width(380).build();
-    let cal = gtk::Calendar::new();
+    let mut day = glib::DateTime::now_local().ok();
     if let Some(p) = initial.map(|s| s.chars().take(10).collect::<String>()) {
         let n: Vec<i32> = p.split('-').filter_map(|x| x.parse().ok()).collect();
         if n.len() == 3 {
             if let Ok(dt) = glib::DateTime::from_local(n[0], n[1], n[2], 12, 0, 0.0) {
-                #[allow(deprecated)]
-                cal.select_day(&dt);
+                day = Some(dt);
             }
         }
     }
+    let Some(day) = day else { return };
+    let cal = super::month::Month::new(&day, crate::i18n::format_date, [t("Previous year"), t("Previous month"), t("Next month"), t("Next year")], t("Today"));
     let header = adw::HeaderBar::new();
     let ok = gtk::Button::builder().label(t("OK")).css_classes(["suggested-action"]).build();
     header.pack_end(&ok);
@@ -627,12 +647,12 @@ pub fn pick_date(win: &Window, title: &str, initial: Option<&str>, on: impl Fn(S
             on(s.to_string());
         }
     });
-    cal.set_margin_start(12);
-    cal.set_margin_end(12);
-    cal.set_margin_bottom(12);
+    cal.widget().set_margin_start(12);
+    cal.widget().set_margin_end(12);
+    cal.widget().set_margin_bottom(12);
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&header);
-    tv.set_content(Some(&cal));
+    tv.set_content(Some(cal.widget()));
     d.set_child(Some(&tv));
     d.present(Some(win.widget()));
 }
@@ -649,13 +669,28 @@ pub fn secondary(label: &str, icon: Option<&str>, on: impl Fn(&gtk::Button) + 's
 pub fn banner(text: &str, button: Option<(&str, Box<dyn Fn()>)>) -> gtk::Box {
     let b = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     b.add_css_class("ctrl-banner");
-    b.append(&gtk::Label::builder().label(text).wrap(true).xalign(0.0).hexpand(true).build());
+    b.append(&gtk::Label::builder().label(text).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).hexpand(true).build());
     if let Some((l, f)) = button {
         let btn = gtk::Button::builder().label(l).css_classes(["flat"]).valign(gtk::Align::Center).build();
         btn.connect_clicked(move |_| f());
         b.append(&btn);
     }
     b
+}
+
+/// Whether a "⋮" menu inside `w` is open. A list that is made anew takes the open menu with it.
+fn menu_open(w: &gtk::Widget) -> bool {
+    if let Some(b) = w.downcast_ref::<gtk::MenuButton>() {
+        return b.is_active() && b.is_mapped();
+    }
+    let mut c = w.first_child();
+    while let Some(x) = c {
+        if menu_open(&x) {
+            return true;
+        }
+        c = x.next_sibling();
+    }
+    false
 }
 
 /// Runs `f` every 30 seconds while `owner` is on screen and the window is active ("Live updates").
@@ -666,7 +701,7 @@ pub fn live(owner: &impl IsA<gtk::Widget>, f: impl Fn() + 'static) {
     glib::timeout_add_seconds_local(30, move || {
         let (Some(w), Some(f)) = (weak.upgrade(), f.upgrade()) else { return glib::ControlFlow::Break };
         let active = w.root().and_downcast::<gtk::Window>().is_some_and(|r| r.is_active() && r.is_visible());
-        if w.is_mapped() && active && crate::data::prefs::load().live_updates && !crate::data::servers::sealed_shut() {
+        if w.is_mapped() && active && crate::data::prefs::load().live_updates && !crate::data::servers::sealed_shut() && !menu_open(&w) {
             f();
         }
         glib::ControlFlow::Continue
@@ -811,6 +846,30 @@ pub fn wrap_label(b: &gtk::Button) {
         l.set_wrap(true);
         l.set_xalign(0.0);
     }
+}
+
+/// Choices side by side go below each other when their words don't fit across the screen (large text, longer
+/// languages): when a word would break, or, for words that stay on one line, when they would be cut. `outer`: the
+/// margins beside them.
+pub fn stack_when_tight(b: &gtk::Box, outer: i32) {
+    b.connect_map(move |b| {
+        b.add_tick_callback(move |b, _| {
+            let Some(root) = b.root() else { return gtk::glib::ControlFlow::Break };
+            // (A window that is wider than the screen because of this doesn't count.)
+            let screen = root.surface().and_then(|s| s.display().monitor_at_surface(&s)).map_or(0, |m| m.geometry().width());
+            let width = if screen > 0 { root.width().min(screen) } else { root.width() };
+            if width <= 0 {
+                return gtk::glib::ControlFlow::Continue;
+            }
+            b.set_orientation(gtk::Orientation::Horizontal);
+            let one_line = b.first_child().and_then(|c| c.first_child()).and_downcast::<gtk::Label>().is_none_or(|l| !l.wraps());
+            let (words, whole, _, _) = b.measure(gtk::Orientation::Horizontal, -1);
+            if (if one_line { whole } else { words }) > width - outer {
+                b.set_orientation(gtk::Orientation::Vertical);
+            }
+            gtk::glib::ControlFlow::Break
+        });
+    });
 }
 
 /// A tick box's words go on in a next line when they don't fit on one: a tick box that can't shrink

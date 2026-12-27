@@ -13,6 +13,9 @@ use crate::ui::window::Window;
 pub fn profile_button(win: &Window) -> gtk::Widget {
     let initials = servers::active_server().map(|s| s.initials()).unwrap_or_else(|| "?".into());
     let b = gtk::Button::builder().label(&initials).tooltip_text(t("You")).css_classes(["square-button", "profile-button"]).valign(gtk::Align::Center).build();
+    // (Else a screen reader says only the initials.)
+    b.reset_relation(gtk::AccessibleRelation::LabelledBy);
+    b.update_property(&[gtk::accessible::Property::Label(t("You"))]);
     let w = win.clone();
     b.connect_clicked(move |_| crate::ui::you::open(&w));
     let o = gtk::Overlay::new();

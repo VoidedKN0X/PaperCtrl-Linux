@@ -75,11 +75,11 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
     MODEL.with(|m| m.replace(Some((model.clone(), search.clone()))));
     let suggest_box = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     suggest_box.add_css_class("filter-chips");
-    let suggest_sc = gtk::ScrolledWindow::builder().vscrollbar_policy(gtk::PolicyType::Never).child(&suggest_box).visible(false).build();
+    let suggest_sc = gtk::ScrolledWindow::builder().vscrollbar_policy(gtk::PolicyType::Never).hscrollbar_policy(gtk::PolicyType::External).child(&suggest_box).visible(false).build();
     root.append(&suggest_sc);
     let found_box = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     found_box.add_css_class("filter-chips");
-    let found_sc = gtk::ScrolledWindow::builder().vscrollbar_policy(gtk::PolicyType::Never).child(&found_box).visible(false).build();
+    let found_sc = gtk::ScrolledWindow::builder().vscrollbar_policy(gtk::PolicyType::Never).hscrollbar_policy(gtk::PolicyType::External).child(&found_box).visible(false).build();
     root.append(&found_sc);
     let toolbar = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     toolbar.add_css_class("filter-chips");
@@ -87,7 +87,7 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
     toolbar.set_margin_end(12);
     toolbar.set_margin_top(6);
     toolbar.set_margin_bottom(6);
-    root.append(&gtk::ScrolledWindow::builder().vscrollbar_policy(gtk::PolicyType::Never).child(&toolbar).build());
+    root.append(&gtk::ScrolledWindow::builder().vscrollbar_policy(gtk::PolicyType::Never).hscrollbar_policy(gtk::PolicyType::External).child(&toolbar).build());
     let more_like = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     more_like.set_margin_start(20);
     more_like.set_margin_end(8);
@@ -192,7 +192,7 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
             // "Similar to …"
             widgets::clear_box(&more_like);
             if let Some(ml) = q.more_like {
-                more_like.append(&gtk::Label::builder().label(f("Similar to “{title}”", &[("title", &q.more_like_title.clone().unwrap_or_else(|| format!("#{ml}")))])).xalign(0.0).hexpand(true).wrap(true).css_classes(["accent-text"]).build());
+                more_like.append(&gtk::Label::builder().label(f("Similar to “{title}”", &[("title", &q.more_like_title.clone().unwrap_or_else(|| format!("#{ml}")))])).xalign(0.0).hexpand(true).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["accent-text"]).build());
                 let model = model.clone();
                 more_like.append(&widgets::icon_button("window-close-symbolic", t("Clear"), move |_| model.load(Query::default(), None, false)));
             }
@@ -215,7 +215,7 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
                 stack.set_visible_child_name("loading");
             } else if st.items.is_empty() && st.error.is_some() {
                 let mr = model.clone();
-                stack.add_named(&widgets::empty_with_button("network-offline-symbolic", t("Couldn't load this"), st.error.as_deref(), t("Retry"), move || mr.refresh()), Some("empty"));
+                stack.add_named(&widgets::load_failed(st.error.as_deref().unwrap_or_default(), move || mr.refresh()), Some("empty"));
                 stack.set_visible_child_name("empty");
             } else if st.items.is_empty() && st.loaded {
                 let filtered = q.filter_count() > 0 || !search.text().trim().is_empty();
@@ -507,6 +507,7 @@ pub fn filter_sheet(win: &Window, initial: Query, md: Rc<Metadata>, on_apply: im
                 });
                 modes.append(&b);
             }
+            widgets::stack_when_tight(&modes, 40);
             body.append(&modes);
             let names = |ids: &[i64], f: &dyn Fn(i64) -> Option<String>| -> String {
                 let v: Vec<String> = ids.iter().filter_map(|i| f(*i)).collect();
@@ -634,6 +635,7 @@ pub fn filter_sheet(win: &Window, initial: Query, md: Rc<Metadata>, on_apply: im
         d2.close();
     }));
     buttons.append(&apply);
+    widgets::stack_when_tight(&buttons, 40);
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&header);
     tv.add_bottom_bar(&buttons);

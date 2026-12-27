@@ -174,6 +174,31 @@ pub fn token_of(server: &Server) -> Option<String> {
     if lock::is_sealed(&plain) { lock::open(&plain) } else { Some(plain) }
 }
 
+pub const DAMAGED: &str = "This sign-in can't be read any more. Sign in again.";
+const SILENT: &str = "This phone's keyring doesn't answer, so the saved sign-in can't be read now. Try again in a moment.";
+
+/// Why the saved token of `server` can't be used although PaperCtrl isn't locked, in words. None: it can, or it is locked.
+pub fn unread(server: &Server) -> Option<&'static str> {
+    let at = lock::locks();
+    if sealed_shut() || token_of(server).is_some() {
+        return None;
+    }
+    let key = keys::find(keys::CREDENTIALS, false);
+    // (Locked while it was tried: that is the reason then.)
+    if sealed_shut() || lock::locks() != at {
+        return None;
+    }
+    Some(crate::i18n::t(if matches!(key, Err(keys::NoAnswer::Silent)) { SILENT } else { DAMAGED }))
+}
+
+/// [unread] of the server in use.
+pub fn active_unread() -> Option<&'static str> {
+    if active().is_some() {
+        return None;
+    }
+    unread(&active_server()?)
+}
+
 /// Encrypts a token for saving: with the keyring key, and also with the app lock's key when it's on.
 fn store_token(token: &str) -> anyhow::Result<String> {
     let inner = if lock::enabled() { lock::seal(token).ok_or(Locked)? } else { token.to_string() };
@@ -187,7 +212,7 @@ pub fn sealed_shut() -> bool {
 
 fn client(server: &Server, token: &str) -> Client {
     let address = server.active_url();
-    Client::new(&server.id, address, token, server.api_version, server.pins.get(&crate::api::origin_of(address)).cloned())
+    Client::new(&server.id, address, token, server.api_version, server.pins.get(&crate::api::origin_of(address)).cloned()).saved(&server.token_enc)
 }
 
 /// The session in use, opened again from the saved list when needed (after unlocking).
@@ -290,6 +315,7 @@ pub fn remove(id: &str) -> Result<(), NotSaved> {
         // (Copies of a damaged list hold sign-ins too.)
         crate::intact::forget(&crate::data::prefs::dir());
     }
+    crate::refused::forget(id);
     if crate::data::prefs::load().active_server == id {
         crate::data::prefs::update(|p| p.active_server = list.first().map(|s| s.id.clone()).unwrap_or_default());
     }

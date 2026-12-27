@@ -72,7 +72,10 @@ pub fn editor(win: &Window, server: &str, meta: Rc<RefCell<UploadMeta>>, show_ti
                 let r = widgets::row(t("Couldn't load your tags and correspondents"), Some(&e), None);
                 let l = load.clone();
                 let b = gtk::Button::builder().label(t("Retry")).css_classes(["flat"]).valign(gtk::Align::Center).build();
-                b.connect_clicked(move |_| l(true));
+                b.connect_clicked(move |_| {
+                    crate::refused::start_anew();
+                    l(true);
+                });
                 r.add_suffix(&b);
                 g.add(&r);
             }

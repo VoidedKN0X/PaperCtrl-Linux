@@ -70,8 +70,13 @@ pub fn import_images(win: &Window, then: impl Fn() + 'static) {
         let w2 = w.clone();
         let then = Rc::new(then);
         rt::spawn_local(async move {
-            let ok = rt::run(async move { tokio::task::spawn_blocking(move || paths.iter().filter(|p| session::add_file(p, f).is_ok()).count()).await.unwrap_or(0) }).await;
-            if ok == 0 {
+            let (ok, large) = rt::run(async move {
+                tokio::task::spawn_blocking(move || (paths.iter().filter(|p| session::add_file(p, f).is_ok()).count(), paths.iter().any(|p| crate::pdf::too_large(p)))).await.unwrap_or((0, false))
+            })
+            .await;
+            if large {
+                w2.toast(t("A picture is too large and wasn't added"));
+            } else if ok == 0 {
                 w2.toast(t("Couldn't take the picture. Try again."));
             }
             then();
@@ -395,7 +400,7 @@ pub fn scan_asn(win: &Window, on: impl Fn(i64) + 'static) {
     o.set_child(Some(&pic));
     let frame = gtk::Box::builder().css_classes(["asn-frame"]).halign(gtk::Align::Center).valign(gtk::Align::Center).width_request(300).height_request(160).can_target(false).build();
     o.add_overlay(&frame);
-    let hint = gtk::Label::builder().label(t("Point the camera at the archive serial number label (barcode or QR code).")).wrap(true).justify(gtk::Justification::Center).css_classes(["scanner-hint"]).halign(gtk::Align::Center).valign(gtk::Align::End).margin_bottom(32).margin_start(24).margin_end(24).build();
+    let hint = gtk::Label::builder().label(t("Point the camera at the archive serial number label (barcode or QR code).")).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).justify(gtk::Justification::Center).css_classes(["scanner-hint"]).halign(gtk::Align::Center).valign(gtk::Align::End).margin_bottom(32).margin_start(24).margin_end(24).build();
     o.add_overlay(&hint);
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&adw::HeaderBar::new());

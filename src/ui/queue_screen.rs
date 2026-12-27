@@ -81,6 +81,12 @@ pub fn open(win: &Window) {
     win.push(&page);
 }
 
+/// Your tap: a sign-in the server refused goes out once more too.
+fn send_anew(id: &str) {
+    crate::refused::start_anew();
+    queue::retry(id);
+}
+
 fn card(win: &Window, i: &Item, many_servers: bool) -> gtk::Box {
     let c = gtk::Box::new(gtk::Orientation::Vertical, 6);
     c.add_css_class("ctrl-card");
@@ -103,14 +109,14 @@ fn card(win: &Window, i: &Item, many_servers: bool) -> gtk::Box {
     let col = gtk::Box::new(gtk::Orientation::Vertical, 2);
     col.set_hexpand(true);
     let title = i.document_title.clone().or_else(|| i.meta.title.clone().filter(|t| !t.trim().is_empty())).unwrap_or_else(|| i.file_name.clone());
-    col.append(&gtk::Label::builder().label(title).xalign(0.0).wrap(true).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["heading"]).build());
+    col.append(&gtk::Label::builder().label(title).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["heading"]).build());
     let st = gtk::Label::builder().label(status_text(i)).xalign(0.0).wrap(true).css_classes(["caption"]).build();
     st.add_css_class(if i.status == Status::Failed { "error-text" } else { "dim-label" });
     col.append(&st);
     // Brought back from a damaged list: where it was meant to go isn't known.
     if i.status == Status::Failed && i.maybe_there && i.meta == Default::default() {
         if let Some(s) = servers::by_id(&i.server_id) {
-            col.append(&gtk::Label::builder().label(f("Retry sends it to {server}", &[("server", &s.host())])).xalign(0.0).wrap(true).css_classes(["caption", "dim-label"]).build());
+            col.append(&gtk::Label::builder().label(f("Retry sends it to {server}", &[("server", &s.host())])).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["caption", "dim-label"]).build());
         }
     }
     let mut meta = vec![crate::fmt::bytes(i.size_bytes)];
@@ -126,8 +132,8 @@ fn card(win: &Window, i: &Item, many_servers: bool) -> gtk::Box {
     if i.status == Status::Uploading {
         c.append(&widgets::progress(i.progress as f64, "accent"));
     }
-    let actions = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-    actions.set_halign(gtk::Align::End);
+    // (Long names in large text go on a second line.)
+    let actions = adw::WrapBox::builder().child_spacing(4).line_spacing(2).align(1.0).build();
     let button = |label: &str, f: Box<dyn Fn()>| {
         let b = gtk::Button::builder().label(label).css_classes(["flat"]).build();
         b.connect_clicked(move |_| f());
@@ -147,11 +153,11 @@ fn card(win: &Window, i: &Item, many_servers: bool) -> gtk::Box {
     match i.status {
         Status::Failed => {
             let id = i.id.clone();
-            button(t("Retry"), Box::new(move || queue::retry(&id)));
+            button(if i.unsure { t("Send again") } else { t("Retry") }, Box::new(move || send_anew(&id)));
         }
         Status::Waiting => {
             let id = i.id.clone();
-            button(t("Try now"), Box::new(move || queue::retry(&id)));
+            button(t("Try now"), Box::new(move || send_anew(&id)));
         }
         _ => {}
     }
@@ -163,7 +169,7 @@ fn card(win: &Window, i: &Item, many_servers: bool) -> gtk::Box {
                 return;
             }
             let id = it.id.clone();
-            widgets::confirm(&w, t("Remove from the queue?"), Some(if it.task_id.is_some() { t("Paperless already has the file and may still add it. PaperCtrl stops following it and deletes its copy on this phone.") } else { t("The file is deleted from this phone and won't be uploaded.") }), t("Remove"), true, move || queue::remove(&id));
+            widgets::confirm(&w, t("Remove from the queue?"), Some(if it.task_id.is_some() { t("Paperless already has the file and may still add it. PaperCtrl stops following it and deletes its copy on this phone.") } else if it.sent_at.is_some() { t("It may have arrived in Paperless already. PaperCtrl deletes its copy on this phone and doesn't look any further.") } else { t("The file is deleted from this phone and won't be uploaded.") }), t("Remove"), true, move || queue::remove(&id));
         }));
     }
     c.append(&actions);

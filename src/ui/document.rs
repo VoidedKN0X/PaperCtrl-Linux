@@ -86,7 +86,14 @@ impl Model {
     }
 
     pub fn load(self: &Rc<Self>) {
-        let Some(c) = self.client() else { return };
+        let Some(c) = self.client() else {
+            // The sign-in can't be read: say so instead of waiting for ever.
+            if let Some(why) = servers::active_unread() {
+                *self.error.borrow_mut() = Some(why.to_string());
+                self.emit("doc");
+            }
+            return;
+        };
         let me = self.clone();
         rt::spawn_local(async move {
             let (cl, id) = (c.clone(), me.id);
@@ -638,7 +645,7 @@ pub fn open_at(win: &Window, id: i64, at: Option<String>) {
     switcher.set_margin_end(12);
     switcher.set_margin_top(4);
     switcher.set_margin_bottom(4);
-    body.append(&gtk::ScrolledWindow::builder().vscrollbar_policy(gtk::PolicyType::Never).child(&switcher).build());
+    body.append(&gtk::ScrolledWindow::builder().vscrollbar_policy(gtk::PolicyType::Never).hscrollbar_policy(gtk::PolicyType::External).child(&switcher).build());
     let offline_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     offline_row.set_margin_start(20);
     offline_row.set_margin_end(8);
@@ -648,7 +655,7 @@ pub fn open_at(win: &Window, id: i64, at: Option<String>) {
     working.set_margin_top(6);
     working.set_margin_bottom(6);
     working.append(&adw::Spinner::new());
-    let working_label = gtk::Label::builder().xalign(0.0).wrap(true).css_classes(["caption", "dim-label"]).build();
+    let working_label = gtk::Label::builder().xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["caption", "dim-label"]).build();
     working.append(&working_label);
     working.set_visible(false);
     body.append(&working);
@@ -762,13 +769,14 @@ pub fn open_at(win: &Window, id: i64, at: Option<String>) {
                 seg.set_margin_end(20);
                 seg.set_margin_top(8);
                 seg.set_margin_bottom(8);
+                widgets::stack_when_tight(&seg, 40);
                 preview.append(&seg);
             }
             if let Some(v) = model.version.get().and_then(|v| d.versions.iter().find(|x| x.id == v).cloned()) {
                 let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
                 row.set_margin_start(20);
                 row.set_margin_end(8);
-                row.append(&gtk::Label::builder().label(f("Showing: {name}", &[("name", &version_name(&d.versions, &v))])).xalign(0.0).hexpand(true).wrap(true).css_classes(["accent-text", "caption"]).build());
+                row.append(&gtk::Label::builder().label(f("Showing: {name}", &[("name", &version_name(&d.versions, &v))])).xalign(0.0).hexpand(true).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["accent-text", "caption"]).build());
                 let m = model.clone();
                 let b = gtk::Button::builder().label(t("Current version")).css_classes(["flat"]).build();
                 b.connect_clicked(move |_| m.show_version(None));
@@ -848,7 +856,7 @@ pub fn open_at(win: &Window, id: i64, at: Option<String>) {
                 let e_now = model.error.borrow().clone();
                 if let Some(e) = e_now {
                     let m = model.clone();
-                    outer.add_named(&widgets::empty_with_button("x-office-document-symbolic", t("Couldn't load this"), Some(&e), t("Retry"), move || m.load()), Some("error"));
+                    outer.add_named(&widgets::load_failed(&e, move || m.load()), Some("error"));
                     outer.set_visible_child_name("error");
                 }
                 return;
@@ -862,10 +870,13 @@ pub fn open_at(win: &Window, id: i64, at: Option<String>) {
             widgets::clear_box(&offline_row);
             let k_now = model.offline.borrow().clone();
             if let Some(k) = k_now.as_ref() {
-                offline_row.append(&gtk::Label::builder().label(f("Your server can't be reached. This is the copy kept on this phone on {date}.", &[("date", &crate::fmt::date_ts(k.saved_at / 1000))])).xalign(0.0).wrap(true).hexpand(true).css_classes(["caption", "dim-label"]).build());
+                offline_row.append(&gtk::Label::builder().label(f("Your server can't be reached. This is the copy kept on this phone on {date}.", &[("date", &crate::fmt::date_ts(k.saved_at / 1000))])).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).hexpand(true).css_classes(["caption", "dim-label"]).build());
                 let m = model.clone();
                 let b = gtk::Button::builder().label(t("Retry")).css_classes(["flat"]).build();
-                b.connect_clicked(move |_| m.load());
+                b.connect_clicked(move |_| {
+                    crate::refused::start_anew();
+                    m.load();
+                });
                 offline_row.append(&b);
             }
             draw_details();
@@ -1195,6 +1206,31 @@ mod find_tests {
     }
 }
 
+/// Reads the notes for [notes_tab]. When that fails it says so, with "Retry".
+fn read_notes(id: i64, show: &Rc<dyn Fn(Vec<Note>)>, stack: &gtk::Stack) {
+    let Some(s) = servers::active() else { return };
+    stack.set_visible_child_name("loading");
+    let (show, stack) = (show.clone(), stack.clone());
+    rt::spawn_local(async move {
+        match rt::run(async move { s.client.notes(id).await }).await {
+            Ok(notes) => show(notes),
+            Err(e) => {
+                if let Some(old) = stack.child_by_name("failed") {
+                    stack.remove(&old);
+                }
+                let (sh, st) = (show.clone(), stack.downgrade());
+                let page = widgets::empty_with_button("dialog-warning-symbolic", t("The notes couldn't be read"), Some(&crate::api::humanize(&e)), t("Retry"), move || {
+                    if let Some(st) = st.upgrade() {
+                        read_notes(id, &sh, &st);
+                    }
+                });
+                stack.add_named(&page, Some("failed"));
+                stack.set_visible_child_name("failed");
+            }
+        }
+    });
+}
+
 fn notes_tab(win: &Window, model: &Rc<Model>) -> gtk::Widget {
     let b = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let stack = gtk::Stack::builder().vexpand(true).build();
@@ -1221,12 +1257,16 @@ fn notes_tab(win: &Window, model: &Rc<Model>) -> gtk::Widget {
     b.append(&input);
     let editable = model.offline.borrow().is_none();
     input.set_visible(editable);
+    // The notes as the server last said them; None while that isn't known.
+    let known: Rc<RefCell<Option<Vec<Note>>>> = Default::default();
     let show: Rc<dyn Fn(Vec<Note>)> = {
+        let known = known.clone();
         let (win, model, list, stack) = (win.clone(), model.clone(), list.clone(), stack.clone());
         let me: Rc<RefCell<Option<Rc<dyn Fn(Vec<Note>)>>>> = Rc::new(RefCell::new(None));
         let f: Rc<dyn Fn(Vec<Note>)> = {
             let me = me.clone();
             Rc::new(move |mut notes: Vec<Note>| {
+                known.replace(Some(notes.clone()));
                 widgets::clear_box(&list);
                 notes.sort_by(|a, b| b.created.cmp(&a.created));
                 stack.set_visible_child_name(if notes.is_empty() { "empty" } else { "list" });
@@ -1264,37 +1304,47 @@ fn notes_tab(win: &Window, model: &Rc<Model>) -> gtk::Widget {
         f
     };
     {
-        let (win, model, show, tv) = (win.clone(), model.clone(), show.clone(), tv.clone());
-        send.connect_clicked(move |_| {
+        let (win, model, show, tv, known) = (win.clone(), model.clone(), show.clone(), tv.clone(), known.clone());
+        send.connect_clicked(move |b| {
             let text = widgets::buffer_text(&tv).trim().to_string();
             if text.is_empty() {
                 return;
             }
-            tv.buffer().set_text("");
             let Some(s) = servers::active() else { return };
             let (id, show) = (model.id, show.clone());
-            let (win, tv, sent) = (win.clone(), tv.clone(), text.clone());
+            let (win, tv, b, known) = (win.clone(), tv.clone(), b.clone(), known.borrow().clone());
+            // What was typed stays there until it is saved.
+            b.set_sensitive(false);
+            tv.set_editable(false);
             rt::spawn_local(async move {
-                match rt::run(async move { s.client.add_note(id, &text).await }).await {
-                    Ok(notes) => show(notes),
-                    Err(e) => {
-                        // What was typed isn't lost.
-                        if widgets::buffer_text(&tv).trim().is_empty() {
-                            tv.buffer().set_text(&sent);
+                let r = rt::run(async move {
+                    match s.client.add_note(id, &text).await {
+                        Err(e) if crate::api::classify(&e).kind == crate::api::Kind::NoAnswer => {
+                            // Did it arrive? Then there is one more with this text than before.
+                            let same = |l: &[Note]| l.iter().filter(|n| n.note.trim() == text).count();
+                            match (known, s.client.notes(id).await) {
+                                (Some(before), Ok(now)) if same(&now) > same(&before) => Ok(now),
+                                _ => Err(e),
+                            }
                         }
-                        win.toast(&crate::api::humanize(&e));
+                        r => r,
                     }
+                })
+                .await;
+                b.set_sensitive(true);
+                tv.set_editable(true);
+                match r {
+                    Ok(notes) => {
+                        tv.buffer().set_text("");
+                        show(notes);
+                    }
+                    Err(e) => win.toast(&crate::api::humanize(&e)),
                 }
             });
         });
     }
-    if let Some(s) = servers::active().filter(|_| editable) {
-        let (id, show, stack) = (model.id, show.clone(), stack.clone());
-        rt::spawn_local(async move {
-            let notes = rt::run(async move { s.client.notes(id).await.unwrap_or_default() }).await;
-            show(notes);
-            let _ = &stack;
-        });
+    if editable && servers::active().is_some() {
+        read_notes(model.id, &show, &stack);
     } else {
         // The kept copy: its notes as they were.
         let notes: Vec<Note> = model.doc.borrow().as_ref().and_then(|d| d.notes.clone()).and_then(|n| serde_json::from_value(n).ok()).unwrap_or_default();
@@ -1394,7 +1444,7 @@ fn history_tab(model: &Rc<Model>) -> gtk::Widget {
             let card = gtk::Box::new(gtk::Orientation::Vertical, 3);
             card.add_css_class("ctrl-card");
             let head = [history_action(h.action.as_deref()), h.actor_name(), h.timestamp.as_deref().map(crate::fmt::date_time)].into_iter().flatten().collect::<Vec<_>>().join("  ·  ");
-            card.append(&gtk::Label::builder().label(head).xalign(0.0).wrap(true).css_classes(["heading"]).build());
+            card.append(&gtk::Label::builder().label(head).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["heading"]).build());
             if let Some(Value::Object(ch)) = &h.changes {
                 for (field, change) in ch {
                     card.append(&gtk::Label::builder().label(format!("{}: {}", history_field(field), describe_change(field, change, &md))).xalign(0.0).wrap(true).lines(4).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["caption", "dim-label"]).build());

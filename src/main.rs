@@ -38,6 +38,8 @@ mod i18n_keys;
 mod notify;
 mod ntfyctrl;
 mod pdf;
+mod picsize;
+mod refused;
 mod rt;
 mod saved;
 mod scan;
@@ -74,6 +76,7 @@ fn main() -> gtk::glib::ExitCode {
     let _ = rt::rt();
     // How the lock's file is, before anything is written.
     data::lock::init();
+    refused::keep_in(data::prefs::data_dir().join("refused"));
     // "Forgot PIN?": what it started is finished before anything shows.
     data::reset::finish();
     // The app lock's state in the keyring and in the app's files are brought in line, off the start
@@ -175,6 +178,11 @@ fn activate(app: &adw::Application, show: bool) {
     if !show && ui::window::Window::current().is_none() && !notify::keeps_running() {
         notify::refresh_background();
         return;
+    }
+    if show {
+        // Somebody is here: a sign-in that was refused goes out once more.
+        refused::start_anew();
+        notify::withdraw_refused();
     }
     if let Some(w) = ui::window::Window::current() {
         if show {

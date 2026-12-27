@@ -17,7 +17,7 @@ fn from<T: DeserializeOwned>(v: Value) -> Result<T> {
     serde_json::from_value(v).map_err(|_| PaperlessError::new(Kind::NotPaperless).into())
 }
 
-fn list_of(v: &Value) -> Option<&Vec<Value>> {
+pub(super) fn list_of(v: &Value) -> Option<&Vec<Value>> {
     match v {
         Value::Array(a) => Some(a),
         Value::Object(o) => o.get("results").and_then(|r| r.as_array()),

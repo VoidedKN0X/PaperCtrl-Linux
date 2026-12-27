@@ -175,6 +175,22 @@ pub fn queue_changed() {
     apply_background();
 }
 
+/// Paperless refused the saved token: said once, for nothing arrives any more. Not while the window shows it itself.
+pub fn post_refused() {
+    with_app(|app| {
+        if crate::ui::window::Window::current().is_some_and(|w| w.widget().is_visible()) {
+            return;
+        }
+        let n = notification(t("Can't sign in to Paperless"), Some(t("Your server refused the saved sign-in, so no reminders arrive. Open PaperCtrl to sign in again.")), "inbox");
+        crate::ntfyctrl::send(app, Some("refused"), &n);
+    });
+}
+
+/// The window is open: it says so itself.
+pub fn withdraw_refused() {
+    with_app(|app| crate::ntfyctrl::withdraw(app, "refused"));
+}
+
 // ---------------------------------------------------------------- the inbox reminder
 
 /// The daily "documents in your inbox" reminder, around 9:00 when documents wait.
