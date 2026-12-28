@@ -91,6 +91,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.25" date="2026-12-28">
+      <description>
+        <p>The app lock's PIN is kept more carefully: when the phone's storage is full or its keyring doesn't take a new PIN, PaperCtrl says so and your old PIN keeps working, and your PIN and sign-in stay when the phone's keyring service, gnome-keyring, is replaced by its successor oo7. A rare case in which the app wouldn't have opened is gone; it was found in another Ctrl app and never seen in PaperCtrl. In large text the answers of a question, such as "Trust this certificate", and long lines are whole. Tested on a PC with the phone's system and a made-up server: a full storage, the change of keyring service, "Forgot PIN?" and 100 starts in a row. On a Fairphone 6: the update from 1.0.24 with a PIN. Not tried: a real Paperless server, a real finger, and turning the phone itself.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/PaperCtrl-Linux/releases/tag/v1.0.25</url>
+    </release>
     <release version="1.0.24" date="2026-12-27">
       <description>
         <p>Before, all its tags and custom fields were sent as they were when you opened it, so a tag that a workflow had added since was taken off again; the same for its permissions. Now PaperCtrl reads the document right before it saves and sends only what you changed; when it can't read it, nothing is saved and it says why. The choices of a "Choice" field each have a row of their own. Before, they were one text split at commas: a choice with a comma in it became two new ones when you saved the field, and Paperless then emptied that value in your documents; a renamed choice did the same. Now a renamed choice stays the same choice. Messages about a refused action show on the open sheet; before, they were hidden behind it. "Create and share link" can be used again after a refusal, and when a link can't be revoked, PaperCtrl says that it still works. A refused "Undo" in the inbox says so. The message with "Undo" shows the whole title of the document; before, a long one was cut off. Tried on a PC with the phone's system and a made-up server, and the update on a Fairphone 6; not with a real Paperless server.</p>
