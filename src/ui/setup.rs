@@ -232,6 +232,7 @@ fn form(win: &Window, pushed: bool) -> (gtk::Widget, ()) {
                             let (pins, w2, err) = (pins.clone(), win.clone(), error.clone());
                             let m2 = msg.clone();
                             let d = adw::AlertDialog::new(Some(t("Home-network address didn't work")), Some(&f("Signing in worked, but the home-network address couldn't be checked:\n\n{reason}\n\nYou can save the server without it now and add it again later.", &[("reason", &msg)])));
+                            d.connect_map(|d| crate::ui::widgets::whole_buttons(d.upcast_ref()));
                             d.add_responses(&[("cancel", t("Cancel")), ("ok", t("Save without it"))]);
                             d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
                             d.connect_response(None, move |_, r| {
@@ -348,6 +349,7 @@ fn trust_dialog(win: &Window, nt: &NeedsTrust, on: impl Fn(bool) + 'static) {
             f("{host} presented a certificate that this phone doesn't trust. That's normal for a self-signed certificate on your own server. Check that the fingerprint below matches your server's before you trust it.", &[("host", &host)])
         }),
     );
+    d.connect_map(|d| crate::ui::widgets::whole_buttons(d.upcast_ref()));
     let b = gtk::Box::new(gtk::Orientation::Vertical, 10);
     let line = |label: &str, value: &str, mono: bool| {
         let v = gtk::Box::new(gtk::Orientation::Vertical, 2);
