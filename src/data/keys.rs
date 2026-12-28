@@ -75,7 +75,7 @@ pub fn find(kind: &'static str, create: bool) -> Result<Option<[u8; 32]>, NoAnsw
     let key = block(async move {
         // A keyring that didn't answer is never taken for "no key yet": making a new key then would
         // replace the one everything on disk is sealed with. Nor is an item that isn't a key of ours.
-        if let Some(s) = keyring(kind, Secret::Get).await.ok_or(NoAnswer::Silent)? {
+        if let Some(s) = keyring(kind, Secret::GetKey).await.ok_or(NoAnswer::Silent)? {
             return key_from(&s).map(Some).ok_or(NoAnswer::NotAKey);
         }
         if !create {
@@ -84,7 +84,11 @@ pub fn find(kind: &'static str, create: bool) -> Result<Option<[u8; 32]>, NoAnsw
         let mut k = [0u8; 32];
         rand::thread_rng().fill_bytes(&mut k);
         let v = base64::engine::general_purpose::STANDARD.encode(k);
-        keyring(kind, Secret::Put { label: label(kind), value: v.into_bytes() }).await.ok_or(NoAnswer::Silent)?;
+        // Never in the place of one that is there, and only used once it reads back.
+        keyring(kind, Secret::PutNew { label: label(kind), value: v.clone().into_bytes() }).await.ok_or(NoAnswer::Silent)?;
+        if keyring(kind, Secret::GetKey).await.ok_or(NoAnswer::Silent)?.as_deref() != Some(v.as_bytes()) {
+            return Err(NoAnswer::Silent);
+        }
         if let Ok(mut m) = MADE.lock() {
             m.push(kind);
         }
