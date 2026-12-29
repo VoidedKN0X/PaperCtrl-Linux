@@ -889,23 +889,13 @@ pub fn wrap_label(b: &gtk::Button) {
 /// languages): when a word would break, or, for words that stay on one line, when they would be cut. `outer`: the
 /// margins beside them.
 pub fn stack_when_tight(b: &gtk::Box, outer: i32) {
-    b.connect_map(move |b| {
-        b.add_tick_callback(move |b, _| {
-            let Some(root) = b.root() else { return gtk::glib::ControlFlow::Break };
-            // (A window that is wider than the screen because of this doesn't count.)
-            let screen = root.surface().and_then(|s| s.display().monitor_at_surface(&s)).map_or(0, |m| m.geometry().width());
-            let width = if screen > 0 { root.width().min(screen) } else { root.width() };
-            if width <= 0 {
-                return gtk::glib::ControlFlow::Continue;
-            }
-            b.set_orientation(gtk::Orientation::Horizontal);
-            let one_line = b.first_child().and_then(|c| c.first_child()).and_downcast::<gtk::Label>().is_none_or(|l| !l.wraps());
-            let (words, whole, _, _) = b.measure(gtk::Orientation::Horizontal, -1);
-            if (if one_line { whole } else { words }) > width - outer {
-                b.set_orientation(gtk::Orientation::Vertical);
-            }
-            gtk::glib::ControlFlow::Break
-        });
+    crate::ui::fit::when_sized(b, move |b, width| {
+        b.set_orientation(gtk::Orientation::Horizontal);
+        let one_line = b.first_child().and_then(|c| c.first_child()).and_downcast::<gtk::Label>().is_none_or(|l| !l.wraps());
+        let (words, whole, _, _) = b.measure(gtk::Orientation::Horizontal, -1);
+        if (if one_line { whole } else { words }) > width - outer {
+            b.set_orientation(gtk::Orientation::Vertical);
+        }
     });
 }
 
@@ -916,5 +906,87 @@ pub fn wrap_check(c: &gtk::CheckButton) {
         l.set_wrap(true);
         l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
         l.set_xalign(0.0);
+    }
+}
+
+/// Long-press and drag moves a child of [grid]; [done] gets the old and the new place when the finger is lifted.
+/// (The children only change places while they're dragged. Building them again took the held one away, and the drag ended with it.)
+pub fn drag_to_sort(grid: &gtk::FlowBox, done: impl Fn(usize, usize) + 'static) {
+    type Held = Rc<RefCell<Option<(gtk::FlowBoxChild, usize)>>>;
+    let held: Held = Rc::default();
+    let order: Rc<RefCell<Vec<gtk::FlowBoxChild>>> = Rc::default();
+    let lp = gtk::GestureLongPress::new();
+    lp.set_touch_only(false);
+    {
+        let (held, order) = (held.clone(), order.clone());
+        lp.connect_pressed(move |g, x, y| {
+            let Some(grid) = g.widget().and_downcast::<gtk::FlowBox>() else { return };
+            let Some(child) = grid.child_at_pos(x as i32, y as i32) else { return };
+            g.set_state(gtk::EventSequenceState::Claimed);
+            order.replace((0..).map_while(|i| grid.child_at_index(i)).collect());
+            if let Some(c) = child.child() {
+                lift(&c, true);
+            }
+            held.replace(Some((child.clone(), child.index() as usize)));
+            let order = order.clone();
+            grid.set_sort_func(move |a, b| {
+                let o = order.borrow();
+                let at = |c: &gtk::FlowBoxChild| o.iter().position(|x| x == c);
+                at(a).cmp(&at(b)).into()
+            });
+        });
+    }
+    let drag = gtk::GestureDrag::new();
+    {
+        let (held, order) = (held.clone(), order.clone());
+        drag.connect_drag_update(move |g, dx, dy| {
+            let Some(child) = held.borrow().as_ref().map(|h| h.0.clone()) else { return };
+            let Some(grid) = g.widget().and_downcast::<gtk::FlowBox>() else { return };
+            let Some((sx, sy)) = g.start_point() else { return };
+            let Some(target) = grid.child_at_pos((sx + dx) as i32, (sy + dy) as i32) else { return };
+            if target == child {
+                return;
+            }
+            {
+                let mut o = order.borrow_mut();
+                let (Some(from), Some(to)) = (o.iter().position(|c| *c == child), o.iter().position(|c| *c == target)) else { return };
+                let c = o.remove(from);
+                o.insert(to, c);
+            }
+            grid.invalidate_sort();
+        });
+    }
+    let done = Rc::new(done);
+    drag.connect_drag_end(move |g, _, _| {
+        let Some((child, from)) = held.take() else { return };
+        let Some(grid) = g.widget().and_downcast::<gtk::FlowBox>() else { return };
+        let (order, done) = (order.clone(), done.clone());
+        // (Later: the drag also ends when the grid is built again, in the middle of that. The held child is out of the grid
+        // then, nothing is moved, and it must not be asked for its place: GTK ends the app there.)
+        glib::idle_add_local_once(move || {
+            order.replace(Vec::new());
+            grid.unset_sort_func();
+            if let Some(c) = child.child() {
+                lift(&c, false);
+            }
+            if child.parent().as_ref() != Some(grid.upcast_ref()) {
+                return;
+            }
+            let to = child.index();
+            if to >= 0 && to as usize != from {
+                done(from, to as usize);
+            }
+        });
+    });
+    grid.add_controller(lp.clone());
+    grid.add_controller(drag.clone());
+    drag.group_with(&lp);
+}
+
+/// The held page stands out: its card, or the card inside its cell.
+fn lift(w: &gtk::Widget, on: bool) {
+    let card = if w.has_css_class("page-card") { Some(w.clone()) } else { w.first_child() };
+    if let Some(c) = card {
+        if on { c.add_css_class("lifted") } else { c.remove_css_class("lifted") }
     }
 }

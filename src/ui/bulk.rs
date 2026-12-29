@@ -116,7 +116,7 @@ pub fn bar(win: &Window, selected: Vec<i64>, md: Rc<Metadata>, inbox_tags: Vec<i
     let menu_btn = gtk::MenuButton::builder().icon_name("view-more-symbolic").tooltip_text(t("More")).css_classes(["flat"]).build();
     let pop = gtk::Popover::new();
     let col = gtk::Box::new(gtk::Orientation::Vertical, 2);
-    pop.set_child(Some(&col));
+    crate::ui::menus::fill(&pop, &col);
     menu_btn.set_popover(Some(&pop));
     let item = |label: &str, icon: &str, destructive: bool, f: Box<dyn Fn()>| {
         let b = gtk::Button::builder().css_classes(["flat", "menu-item"]).build();

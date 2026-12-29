@@ -138,12 +138,12 @@ fn build(win: &Window, model: &Rc<Model>, outer: &gtk::Stack, reset: &gtk::Butto
 
     // Rendered thumbnails, by page number.
     let thumbs: Rc<RefCell<std::collections::HashMap<i64, gtk::gdk::Texture>>> = Rc::new(RefCell::new(Default::default()));
-    let dragging: Rc<Cell<Option<i64>>> = Rc::new(Cell::new(None));
-    let rebuild: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::new(RefCell::new(None));
+    // (Weak: it holds this page's pictures, and with a hold on itself they stayed in memory after the page was closed.)
+    let rebuild: Rc<RefCell<Option<std::rc::Weak<dyn Fn()>>>> = Rc::new(RefCell::new(None));
     let fill: Rc<dyn Fn()> = {
-        let (win, st, grid, tools, count, save, reset, thumbs, pdf, rebuild, dragging) = (win.clone(), st.clone(), grid.clone(), tools.clone(), count.clone(), save.clone(), reset.clone(), thumbs.clone(), pdf.clone(), rebuild.clone(), dragging.clone());
+        let (win, st, grid, tools, count, save, reset, thumbs, pdf, rebuild) = (win.clone(), st.clone(), grid.clone(), tools.clone(), count.clone(), save.clone(), reset.clone(), thumbs.clone(), pdf.clone(), rebuild.clone());
         Rc::new(move || {
-            let again = rebuild.borrow().clone().expect("again");
+            let Some(again) = rebuild.borrow().as_ref().and_then(|w| w.upgrade()) else { return };
             let s = st.borrow();
             let splits = s.active_splits();
             let outputs = splits.len() + 1;
@@ -158,9 +158,6 @@ fn build(win: &Window, model: &Rc<Model>, outer: &gtk::Stack, reset: &gtk::Butto
                 let selected = s.selected.contains(&pg.page);
                 if selected {
                     card.add_css_class("selected");
-                }
-                if dragging.get() == Some(pg.page) {
-                    card.add_css_class("lifted");
                 }
                 let pic = gtk::Picture::builder().content_fit(gtk::ContentFit::Contain).can_shrink(true).build();
                 pic.set_size_request(96, 133);
@@ -293,7 +290,7 @@ fn build(win: &Window, model: &Rc<Model>, outer: &gtk::Stack, reset: &gtk::Butto
             reset.set_visible(s.changed());
         })
     };
-    rebuild.replace(Some(fill.clone()));
+    rebuild.replace(Some(Rc::downgrade(&fill)));
     fill();
     {
         let (st, fill) = (st.clone(), fill.clone());
@@ -309,62 +306,17 @@ fn build(win: &Window, model: &Rc<Model>, outer: &gtk::Stack, reset: &gtk::Butto
     }
     // Long-press and drag a page to move it (servers with edit_pdf).
     if support.edit_pdf {
-        let lifted = Rc::new(Cell::new(false));
-        let lp = gtk::GestureLongPress::new();
-        lp.set_touch_only(false);
-        {
-            let (grid, st, dragging, lifted, fill) = (grid.clone(), st.clone(), dragging.clone(), lifted.clone(), fill.clone());
-            lp.connect_pressed(move |g, x, y| {
-                if let Some(child) = grid.child_at_pos(x as i32, y as i32) {
-                    let idx = child.index();
-                    let page = st.borrow().pages.get(idx as usize).map(|p| p.page);
-                    dragging.set(page);
-                    lifted.set(true);
-                    g.set_state(gtk::EventSequenceState::Claimed);
-                    fill();
+        let (st, fill) = (st.clone(), fill.clone());
+        widgets::drag_to_sort(&grid, move |from, to| {
+            {
+                let mut s = st.borrow_mut();
+                if from < s.pages.len() && to < s.pages.len() {
+                    let item = s.pages.remove(from);
+                    s.pages.insert(to, item);
                 }
-            });
-        }
-        grid.add_controller(lp);
-        let drag = gtk::GestureDrag::new();
-        {
-            let (grid, st, dragging, lifted, fill) = (grid.clone(), st.clone(), dragging.clone(), lifted.clone(), fill.clone());
-            drag.connect_drag_update(move |g, dx, dy| {
-                if !lifted.get() {
-                    return;
-                }
-                g.set_state(gtk::EventSequenceState::Claimed);
-                let Some((sx, sy)) = g.start_point() else { return };
-                let Some(key) = dragging.get() else { return };
-                let Some(target) = grid.child_at_pos((sx + dx) as i32, (sy + dy) as i32) else { return };
-                let to = target.index() as usize;
-                let moved = {
-                    let mut s = st.borrow_mut();
-                    let from = s.pages.iter().position(|p| p.page == key);
-                    match from {
-                        Some(f) if f != to && to < s.pages.len() => {
-                            let item = s.pages.remove(f);
-                            s.pages.insert(to, item);
-                            true
-                        }
-                        _ => false,
-                    }
-                };
-                if moved {
-                    fill();
-                }
-            });
-        }
-        {
-            let (dragging, lifted, fill) = (dragging.clone(), lifted.clone(), fill.clone());
-            drag.connect_drag_end(move |_, _, _| {
-                if lifted.replace(false) {
-                    dragging.set(None);
-                    fill();
-                }
-            });
-        }
-        grid.add_controller(drag);
+            }
+            fill();
+        });
     }
     {
         let (win, model, st) = (win.clone(), model.clone(), st.clone());

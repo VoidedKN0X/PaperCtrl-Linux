@@ -172,7 +172,7 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
                 });
                 col.append(&b);
             }
-            pop.set_child(Some(&col));
+            crate::ui::menus::fill(&pop, &col);
             sort.set_popover(Some(&pop));
             toolbar.append(&sort);
             let view_btn = widgets::icon_button(if grid { "view-list-symbolic" } else { "view-grid-symbolic" }, t("Switch between list and grid"), {
@@ -479,7 +479,7 @@ pub fn filter_sheet(win: &Window, initial: Query, md: Rc<Metadata>, on_apply: im
         let (win, q, md, users, fields, body, rebuild) = (win.clone(), q.clone(), md.clone(), users.clone(), fields.clone(), body.clone(), rebuild.clone());
         Rc::new(move || {
             widgets::clear_box(&body);
-            let again = rebuild.borrow().clone().expect("rebuild");
+            let Some(again) = rebuild.borrow().clone() else { return };
             let cur = q.borrow().clone();
             let any = t("Any");
             let l = widgets::label(t("Search in"));
@@ -607,6 +607,8 @@ pub fn filter_sheet(win: &Window, initial: Query, md: Rc<Metadata>, on_apply: im
         })
     };
     rebuild.replace(Some(fill.clone()));
+    // (It holds itself, and with it the whole page: let go when the page closes.)
+    crate::ui::release::on_close(&body, move || drop(rebuild.take()));
     {
         let (q, fill) = (q.clone(), fill.clone());
         reset.connect_clicked(move |_| {

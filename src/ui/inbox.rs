@@ -344,7 +344,7 @@ pub fn quick_edit(win: &Window, doc: Document, md: Rc<Metadata>, on_saved: impl 
             let (edit2, md2, sugg_box, rebuild, refresh) = (edit2.clone(), md2.clone(), sugg_box.clone(), rebuild.clone(), refresh.clone());
             Rc::new(move || {
                 widgets::clear_box(&sugg_box);
-                let again = rebuild.borrow().clone().expect("rebuild");
+                let Some(again) = rebuild.borrow().clone() else { return };
                 let chips = suggestion_chips(&sg, &md2, &edit2.borrow(), {
                     let (edit2, again, refresh) = (edit2.clone(), again.clone(), refresh.clone());
                     move |apply: Box<dyn Fn(&mut details::DocEdit)>| {
@@ -360,6 +360,8 @@ pub fn quick_edit(win: &Window, doc: Document, md: Rc<Metadata>, on_saved: impl 
             })
         };
         rebuild.replace(Some(draw.clone()));
+        // (It holds itself, and with it the whole page: let go when the page closes.)
+        crate::ui::release::on_close(&sugg_box, move || drop(rebuild.take()));
         draw();
     });
 }

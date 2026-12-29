@@ -190,7 +190,7 @@ fn form(win: &Window, pushed: bool) -> (gtk::Widget, ()) {
         let (win, attempt, pins, address, lan, lan_box, m_pw, username, password, code, add_code, token, error, spinner, connect_btn, col) =
             (win.clone(), attempt.clone(), pins.clone(), address.clone(), lan.clone(), lan_box.clone(), m_pw.clone(), username.clone(), password.clone(), code.clone(), add_code.clone(), token.clone(), error.clone(), spinner.clone(), connect_btn.clone(), col.clone());
         Rc::new(move |target: String| {
-            let again = attempt.borrow().clone().expect("attempt");
+            let Some(again) = attempt.borrow().clone() else { return };
             let creds = if m_pw.is_active() {
                 Credentials::Password { username: username.text().to_string(), password: password.text().to_string(), code: code.is_visible().then(|| code.text().to_string()).filter(|c| !c.trim().is_empty()) }
             } else {
@@ -291,6 +291,8 @@ fn form(win: &Window, pushed: bool) -> (gtk::Widget, ()) {
         })
     };
     attempt.replace(Some(run.clone()));
+    // (It holds itself, and with it the whole page: let go when the page closes.)
+    crate::ui::release::on_close(&col, move || drop(attempt.take()));
     {
         let (run, address, ready) = (run.clone(), address.clone(), ready.clone());
         connect_btn.connect_clicked(move |_| {

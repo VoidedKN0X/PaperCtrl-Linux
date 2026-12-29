@@ -62,7 +62,7 @@ pub fn editor(win: &Window, server: &str, meta: Rc<RefCell<UploadMeta>>, show_ti
         let (win, server, meta, rows, md, error, loading, rebuild, load) = (win.clone(), server.to_string(), meta.clone(), rows.clone(), md.clone(), error.clone(), loading.clone(), rebuild.clone(), load.clone());
         Rc::new(move || {
             widgets::clear_box(&rows);
-            let again = rebuild.borrow().clone().expect("again");
+            let Some(again) = rebuild.borrow().clone() else { return };
             let m = md.borrow().clone().unwrap_or_default();
             let cur = meta.borrow().clone();
             let auto = t("Automatic");
@@ -211,6 +211,8 @@ pub fn editor(win: &Window, server: &str, meta: Rc<RefCell<UploadMeta>>, show_ti
         })
     };
     rebuild.replace(Some(fill.clone()));
+    // (It holds itself, and with it the whole page: let go when the page closes.)
+    crate::ui::release::on_close(&root, move || drop(rebuild.take()));
     fill();
     load(false);
     root

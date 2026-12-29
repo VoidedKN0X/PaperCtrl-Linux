@@ -99,7 +99,7 @@ pub fn editor(win: &Window, start: DocEdit, md: Rc<Metadata>, fields: Vec<Custom
         let (win, edit, md, groups, rebuild, oc, fields, links, pick_document) = (win.clone(), edit.clone(), md.clone(), groups.clone(), rebuild.clone(), on_change.clone(), fields.clone(), links.clone(), pick_document.clone());
         Rc::new(move || {
             widgets::clear_box(&groups);
-            let again = rebuild.borrow().clone().expect("rebuild");
+            let Some(again) = rebuild.borrow().clone() else { return };
             let changed: Rc<dyn Fn()> = {
                 let (again, oc) = (again.clone(), oc.clone());
                 Rc::new(move || {
@@ -220,6 +220,8 @@ pub fn editor(win: &Window, start: DocEdit, md: Rc<Metadata>, fields: Vec<Custom
         })
     };
     rebuild.replace(Some(fill.clone()));
+    // (It holds itself, and with it the whole page: let go when the page closes.)
+    crate::ui::release::on_close(&root, move || drop(rebuild.take()));
     fill();
     Editor { root, edit, refresh: fill }
 }

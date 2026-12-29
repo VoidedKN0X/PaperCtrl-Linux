@@ -80,16 +80,10 @@ pub fn open(win: &Window) {
     bottom.append(&up);
     root.append(&bottom);
 
-    let order: Rc<RefCell<Option<Vec<String>>>> = Rc::new(RefCell::new(None));
-    let dragging: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
     let fill: Rc<dyn Fn()> = {
-        let (win, grid, stack, page, bottom, save_pdf, discard, order, dragging) = (win.clone(), grid.clone(), stack.clone(), page.clone(), bottom.clone(), save_pdf.clone(), discard.clone(), order.clone(), dragging.clone());
+        let (win, grid, stack, page, bottom, save_pdf, discard) = (win.clone(), grid.clone(), stack.clone(), page.clone(), bottom.clone(), save_pdf.clone(), discard.clone());
         Rc::new(move || {
             let pages = session::pages();
-            let shown: Vec<ScanPage> = match order.borrow().as_ref() {
-                Some(ids) => ids.iter().filter_map(|id| pages.iter().find(|p| &p.id == id).cloned()).collect(),
-                None => pages.clone(),
-            };
             page.set_title(&p("{n} page", "{n} pages", pages.len() as i64, &[]));
             stack.set_visible_child_name(if pages.is_empty() { "empty" } else { "pages" });
             bottom.set_visible(!pages.is_empty());
@@ -98,12 +92,9 @@ pub fn open(win: &Window) {
             while let Some(c) = grid.first_child() {
                 grid.remove(&c);
             }
-            for (i, pg) in shown.iter().enumerate() {
+            for (i, pg) in pages.iter().enumerate() {
                 let card = gtk::Overlay::new();
                 card.add_css_class("page-card");
-                if dragging.borrow().as_deref() == Some(pg.id.as_str()) {
-                    card.add_css_class("lifted");
-                }
                 let pic = gtk::Picture::builder().content_fit(gtk::ContentFit::Contain).can_shrink(true).build();
                 pic.set_size_request(140, 194);
                 card.set_child(Some(&pic));
@@ -127,65 +118,18 @@ pub fn open(win: &Window) {
         session::watch(&root, move || f2());
     }
     // Long-press and drag to reorder.
-    let lifted = Rc::new(Cell::new(false));
-    let lp = gtk::GestureLongPress::new();
-    {
-        let (grid, dragging, order, lifted, fill) = (grid.clone(), dragging.clone(), order.clone(), lifted.clone(), fill.clone());
-        lp.connect_pressed(move |g, x, y| {
-            if let Some(child) = grid.child_at_pos(x as i32, y as i32) {
-                let ids: Vec<String> = session::pages().into_iter().map(|p| p.id).collect();
-                *dragging.borrow_mut() = ids.get(child.index() as usize).cloned();
-                *order.borrow_mut() = Some(ids);
-                lifted.set(true);
-                g.set_state(gtk::EventSequenceState::Claimed);
-                fill();
-            }
-        });
-    }
-    grid.add_controller(lp);
-    let drag = gtk::GestureDrag::new();
-    {
-        let (grid, dragging, order, lifted, fill) = (grid.clone(), dragging.clone(), order.clone(), lifted.clone(), fill.clone());
-        drag.connect_drag_update(move |g, dx, dy| {
-            if !lifted.get() {
-                return;
-            }
-            g.set_state(gtk::EventSequenceState::Claimed);
-            let Some((sx, sy)) = g.start_point() else { return };
-            let Some(target) = grid.child_at_pos((sx + dx) as i32, (sy + dy) as i32) else { return };
-            let to = target.index() as usize;
-            let Some(id) = dragging.borrow().clone() else { return };
-            let moved = {
-                let mut o = order.borrow_mut();
-                let Some(list) = o.as_mut() else { return };
-                match list.iter().position(|x| *x == id) {
-                    Some(from) if from != to && to < list.len() => {
-                        let it = list.remove(from);
-                        list.insert(to, it);
-                        true
-                    }
-                    _ => false,
-                }
-            };
-            if moved {
-                fill();
-            }
-        });
-    }
-    {
-        let (dragging, order, lifted, fill) = (dragging.clone(), order.clone(), lifted.clone(), fill.clone());
-        drag.connect_drag_end(move |_, _, _| {
-            if !lifted.replace(false) {
-                return;
-            }
-            dragging.borrow_mut().take();
-            if let Some(o) = { let v = order.borrow_mut().take(); v } {
-                session::reorder(&o);
+    widgets::drag_to_sort(&grid, {
+        let fill = fill.clone();
+        move |from, to| {
+            let mut ids: Vec<String> = session::pages().into_iter().map(|p| p.id).collect();
+            if from < ids.len() && to < ids.len() {
+                let id = ids.remove(from);
+                ids.insert(to, id);
+                session::reorder(&ids);
             }
             fill();
-        });
-    }
-    grid.add_controller(drag);
+        }
+    });
     {
         let w = win.clone();
         discard.connect_clicked(move |_| {

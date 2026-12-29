@@ -339,7 +339,7 @@ fn ntfy(win: &Window) {
         let (win, body, draw) = (win.clone(), body.clone(), draw.clone());
         Rc::new(move || {
             widgets::clear_box(&body);
-            let again = draw.borrow().clone().expect("again");
+            let Some(again) = draw.borrow().clone() else { return };
             let p = prefs::load();
             let intro = widgets::text(t("Paperless can tell your phone when documents arrive by email or through the consume folder, through your own ntfy server. PaperCtrl listens on a private topic there; a Paperless workflow sends to it."), &["dim-label"]);
             intro.set_margin_start(22);
@@ -434,6 +434,8 @@ fn ntfy(win: &Window) {
         })
     };
     draw.replace(Some(fill.clone()));
+    // (It holds itself, and with it the whole page: let go when the page closes.)
+    crate::ui::release::on_close(&body, move || drop(draw.take()));
     fill();
     {
         let f2 = fill.clone();

@@ -281,10 +281,16 @@ fn object_list(win: &Window, kind: Kind) {
                 row.append(&col);
                 if kind == Kind::Views {
                     let (w, it2, again) = (win.clone(), it.clone(), reload.clone());
-                    row.append(&widgets::icon_button("user-trash-symbolic", t("Delete"), move |_| remove(&w, kind, &it2, again.borrow().clone().expect("again"))));
+                    row.append(&widgets::icon_button("user-trash-symbolic", t("Delete"), move |_| {
+                        let Some(again) = again.borrow().clone() else { return };
+                        remove(&w, kind, &it2, again)
+                    }));
                 } else {
                     let (w, it2, again) = (win.clone(), it.clone(), reload.clone());
-                    row.append(&widgets::icon_button("document-edit-symbolic", t("Edit"), move |_| edit_sheet(&w, kind, Some(it2.clone()), again.borrow().clone().expect("again"))));
+                    row.append(&widgets::icon_button("document-edit-symbolic", t("Edit"), move |_| {
+                        let Some(again) = again.borrow().clone() else { return };
+                        edit_sheet(&w, kind, Some(it2.clone()), again)
+                    }));
                 }
                 let (w, it3) = (win.clone(), it.clone());
                 crate::ui::doclist::gestures(&row, move || {
@@ -345,6 +351,8 @@ fn object_list(win: &Window, kind: Kind) {
         })
     };
     reload.replace(Some(load.clone()));
+    // (It holds itself, and with it the whole page: let go when the page closes.)
+    crate::ui::release::on_close(&list, move || drop(reload.take()));
     load();
     {
         let d = draw.clone();
@@ -725,6 +733,8 @@ fn trash(win: &Window) {
         })
     };
     draw.replace(Some(fill.clone()));
+    // (It holds itself, and with it the whole page: let go when the page closes.)
+    crate::ui::release::on_close(&list, move || drop(draw.take()));
     let load: Rc<dyn Fn()> = {
         let (win, docs, selected, fill, stack) = (win.clone(), docs.clone(), selected.clone(), fill.clone(), stack.clone());
         Rc::new(move || {
@@ -845,6 +855,8 @@ fn failed_imports(win: &Window) {
         })
     };
     draw.replace(Some(fill.clone()));
+    // (It holds itself, and with it the whole page: let go when the page closes.)
+    crate::ui::release::on_close(&col, move || drop(draw.take()));
     let load: Rc<dyn Fn()> = {
         let (items, fill, stack) = (items.clone(), fill.clone(), stack.clone());
         Rc::new(move || {
@@ -1028,9 +1040,13 @@ fn bundles(win: &Window) {
             })
         };
         me.replace(Some(f.clone()));
+        // (It holds itself, and with it the whole page: let go when the page closes.)
+        crate::ui::release::on_close(&col, move || drop(me.take()));
         f
     };
     reload.replace(Some(load.clone()));
+    // (It holds itself, and with it the whole page: let go when the page closes.)
+    crate::ui::release::on_close(&col, move || drop(reload.take()));
     load();
     let r = widgets::icon_button("view-refresh-symbolic", t("Retry"), move |_| load());
     header.pack_end(&r);

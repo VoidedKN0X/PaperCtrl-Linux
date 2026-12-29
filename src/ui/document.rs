@@ -624,6 +624,8 @@ pub fn open_at(win: &Window, id: i64, at: Option<String>) {
         });
     }
     let (page, header) = widgets::page("", &outer);
+    // (On its side with the keyboard open there is no room for it: a note's field was below the screen's edge.)
+    crate::ui::room::only_with(win.widget(), &header);
     let share_btn = widgets::icon_button("insert-link-symbolic", t("Share links"), {
         let (w, m) = (win.clone(), model.clone());
         move |_| share_links_sheet(&w, &m)
@@ -994,7 +996,7 @@ pub fn segmented(labels: &[&str], active: usize, on: impl Fn(usize) + 'static) -
 fn menu(win: &Window, model: &Rc<Model>) -> gtk::Popover {
     let pop = gtk::Popover::new();
     let col = gtk::Box::new(gtk::Orientation::Vertical, 2);
-    pop.set_child(Some(&col));
+    crate::ui::menus::fill(&pop, &col);
     let Some(d) = model.doc.borrow().clone() else { return pop };
     let server = servers::active_server();
     let feats = server.as_ref().map(|s| crate::api::models::server_features(s.api_version, s.server_version.as_deref())).unwrap_or(crate::api::models::server_features(9, None));
@@ -1606,7 +1608,7 @@ fn permissions_sheet(win: &Window, model: &Rc<Model>) {
         let (win, owner, perms, users, groups, groups_box, rebuild) = (win.clone(), owner.clone(), perms.clone(), users.clone(), groups.clone(), groups_box.clone(), rebuild.clone());
         Rc::new(move || {
             widgets::clear_box(&groups_box);
-            let again = rebuild.borrow().clone().expect("again");
+            let Some(again) = rebuild.borrow().clone() else { return };
             let us = users.borrow().clone();
             let gs = groups.borrow().clone();
             let uname = |ids: &[i64]| ids.iter().map(|i| us.iter().find(|u| u.id == *i).map(|u| u.display_name()).unwrap_or_else(|| format!("#{i}"))).collect::<Vec<_>>().join(", ");
