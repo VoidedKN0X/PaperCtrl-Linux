@@ -41,13 +41,38 @@ pub fn tag_options(md: &Metadata) -> Vec<PickOption> {
 pub fn bar(win: &Window, selected: Vec<i64>, md: Rc<Metadata>, inbox_tags: Vec<i64>, extended: bool, on_clear: Rc<dyn Fn()>, on_changed: Rc<dyn Fn(bool)>) -> gtk::Box {
     let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
     root.add_css_class("selection-bar");
+    {
+        let (a, b) = (win.clone(), win.clone());
+        root.connect_map(move |_| a.selection_bar(true));
+        root.connect_unmap(move |_| b.selection_bar(false));
+    }
+    // Esc ends the selection, like the cross. (Not while a question or a page lies over it: then it is theirs.)
+    {
+        let (w, oc) = (win.clone(), on_clear.clone());
+        let esc = gtk::ShortcutController::new();
+        esc.set_scope(gtk::ShortcutScope::Managed);
+        esc.add_shortcut(gtk::Shortcut::new(
+            gtk::ShortcutTrigger::parse_string("Escape"),
+            Some(gtk::CallbackAction::new(move |_, _| {
+                if w.widget().visible_dialog().is_some() {
+                    return gtk::glib::Propagation::Proceed;
+                }
+                // (After this: it takes away the bar with this very shortcut on it.)
+                let oc = oc.clone();
+                gtk::glib::idle_add_local_once(move || oc());
+                gtk::glib::Propagation::Stop
+            })),
+        ));
+        root.add_controller(esc);
+    }
     let progress = gtk::ProgressBar::builder().css_classes(["ctrl-progress", "accent"]).visible(false).build();
     root.append(&progress);
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 2);
+    // (No gaps and a text that may end in "…": in large text six buttons and "12 selected" just don't fit otherwise.)
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     root.append(&row);
     let oc = on_clear.clone();
     row.append(&widgets::icon_button("window-close-symbolic", t("Clear selection"), move |_| oc()));
-    row.append(&gtk::Label::builder().label(p("{n} selected", "{n} selected", selected.len() as i64, &[])).xalign(0.0).hexpand(true).css_classes(["heading"]).build());
+    row.append(&gtk::Label::builder().label(p("{n} selected", "{n} selected", selected.len() as i64, &[])).xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["heading"]).build());
 
     let sel = Rc::new(selected);
     let run: Run = {

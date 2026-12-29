@@ -19,6 +19,9 @@ struct Inner {
     nav: adw::NavigationView,
     toasts: adw::ToastOverlay,
     tabs: RefCell<Option<adw::ViewStack>>,
+    /// What holds the floating tab bar, and how many bars for selected documents are on the screen: they take its place.
+    tab_bar: gtk::glib::WeakRef<gtk::Box>,
+    selection_bars: Cell<i32>,
     /// The id of the server the tabs were built for.
     built_for: RefCell<String>,
     /// What a notification, shortcut or share asked for, opened once the app is unlocked.
@@ -108,6 +111,8 @@ impl Window {
             nav,
             toasts,
             tabs: RefCell::new(None),
+            tab_bar: Default::default(),
+            selection_bars: Cell::new(0),
             built_for: RefCell::new(String::new()),
             pending: RefCell::new(None),
             pending_files: RefCell::new(vec![]),
@@ -214,6 +219,18 @@ impl Window {
         toast.set_timeout(5);
         crate::ui::toast_button::set(&toast, text, button, on);
         self.show_toast(toast);
+    }
+    pub fn set_tab_bar(&self, b: &gtk::Box) {
+        self.0.tab_bar.set(Some(b));
+        b.set_visible(self.0.selection_bars.get() == 0);
+    }
+    /// The bar for selected documents came on the screen, or left it: the tabs make place for it.
+    pub fn selection_bar(&self, shown: bool) {
+        let n = &self.0.selection_bars;
+        n.set((n.get() + if shown { 1 } else { -1 }).max(0));
+        if let Some(b) = self.0.tab_bar.upgrade() {
+            b.set_visible(n.get() == 0);
+        }
     }
     pub fn set_tabs(&self, s: Option<adw::ViewStack>) {
         self.0.tabs.replace(s);
