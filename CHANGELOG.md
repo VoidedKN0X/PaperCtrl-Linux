@@ -4,6 +4,14 @@ What changed in each release of PaperCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.PaperCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.29 (2026-12-29)
+
+**Fixed: long names stay on the screen.** A long name without spaces, of a correspondent, a document type or a file, made some pages wider than the screen in normal or very large text. Such names now go on in the next line. The title of a page may use two lines.
+
+**The app lock.** With a keyboard, Enter gives your PIN also when a digit button has the focus; before, it typed that digit. After "Forgot PIN?" and Cancel you can type at once. And "Forgot PIN?" erases nothing any more if you opened the app with your finger while your phone was still asking for its password.
+
+Tested on a PC with the phone's system and a made-up server: every page with long names in normal and very large text, every page in German and French in very large text, the PIN page with a keyboard, the PIN page and its questions in German and French in very large text upright and on its side, "Forgot PIN?" refused, agreed to, and agreed to after the app was opened by a made-up fingerprint. On a Fairphone 6: the update from 1.0.28 with a PIN, a wrong and the right PIN, "Forgot PIN?" refused, five starts while locked. Not tried: a real Paperless server, the phone's own password prompt and fingerprint reader.
+
 ## v1.0.28 (2026-12-29)
 
 **Fixed: a document's notes scroll when your finger is on the text of a long note.** Before, the page stood still there and the text was marked instead, and in very large text a tap could make the page jump. A tap by finger no longer marks anything; with a mouse you can still mark and copy the text. Tested on a PC with the phone's system, a finger on its screen and a made-up server, in normal and in very large text; also zooming in and out with two fingers in a PDF and in a photo, which was already right. On a Fairphone 6: the update from 1.0.27 with an app PIN, a wrong PIN, long notes, locking and unlocking, and a restart. Not tried: a real Paperless server, a real finger on the phone.

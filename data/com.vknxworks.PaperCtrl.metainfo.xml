@@ -91,6 +91,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.29" date="2026-12-29">
+      <description>
+        <p>A long name without spaces, of a correspondent, a document type or a file, made some pages wider than the screen in normal or very large text. Such names now go on in the next line. The title of a page may use two lines.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/PaperCtrl-Linux/releases/tag/v1.0.29</url>
+    </release>
     <release version="1.0.28" date="2026-12-29">
       <description>
         <p>Before, the page stood still there and the text was marked instead, and in very large text a tap could make the page jump. A tap by finger no longer marks anything; with a mouse you can still mark and copy the text. Tested on a PC with the phone's system, a finger on its screen and a made-up server, in normal and in very large text; also zooming in and out with two fingers in a PDF and in a photo, which was already right. On a Fairphone 6: the update from 1.0.27 with an app PIN, a wrong PIN, long notes, locking and unlocking, and a restart. Not tried: a real Paperless server, a real finger on the phone.</p>
