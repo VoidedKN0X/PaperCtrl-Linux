@@ -4,6 +4,10 @@ What changed in each release of PaperCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.PaperCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.26 (2026-12-29)
+
+**Fixed: moving a page by holding and dragging works.** In "Manage pages" and in a scan, a page you hold and drag goes to the place where you let go. The app no longer closes by itself when you leave "Permissions" before the server has answered. Closed pages leave the memory: after opening a document's details 24 times the app held about 40 MB instead of 60, measured on a PC. With the phone on its side, the field you type in stays in sight above the keyboard, the PIN page can be scrolled, and long menus scroll to their last line. Tested on a PC with the phone's system and a made-up server: moving, turning and saving pages, deleting a tag and a share link, answers that come six seconds late, every page upright and on its side, also in large text, and 100 starts in a row. On a Fairphone 6: the update from 1.0.25 with a PIN, lock and unlock, a moved page saved in its new place, a tag deleted, and "Permissions" opened and closed. Not tried: a real Paperless server, a real finger, and turning the phone itself.
+
 ## v1.0.25 (2026-12-28)
 
 **Fixed: your app lock's PIN is only changed when the new one was really saved.** The app lock's PIN is kept more carefully: when the phone's storage is full or its keyring doesn't take a new PIN, PaperCtrl says so and your old PIN keeps working, and your PIN and sign-in stay when the phone's keyring service, gnome-keyring, is replaced by its successor oo7. A rare case in which the app wouldn't have opened is gone; it was found in another Ctrl app and never seen in PaperCtrl. In large text the answers of a question, such as "Trust this certificate", and long lines are whole. Tested on a PC with the phone's system and a made-up server: a full storage, the change of keyring service, "Forgot PIN?" and 100 starts in a row. On a Fairphone 6: the update from 1.0.24 with a PIN. Not tried: a real Paperless server, a real finger, and turning the phone itself.
