@@ -1451,7 +1451,7 @@ fn history_tab(model: &Rc<Model>) -> gtk::Widget {
             card.append(&gtk::Label::builder().label(head).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["heading"]).build());
             if let Some(Value::Object(ch)) = &h.changes {
                 for (field, change) in ch {
-                    card.append(&gtk::Label::builder().label(format!("{}: {}", history_field(field), describe_change(field, change, &md))).xalign(0.0).wrap(true).lines(4).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["caption", "dim-label"]).build());
+                    card.append(&gtk::Label::builder().label(format!("{}: {}", history_field(field), describe_change(field, change, &md))).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(4).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["caption", "dim-label"]).build());
                 }
             }
             col.append(&card);

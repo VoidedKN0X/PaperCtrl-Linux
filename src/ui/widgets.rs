@@ -45,9 +45,76 @@ pub fn back_bar() -> (adw::HeaderBar, gtk::Label) {
     let back = gtk::Button::builder().icon_name("go-previous-symbolic").tooltip_text(t("Back")).css_classes(["square-button", "back-button"]).valign(gtk::Align::Center).build();
     back.set_action_name(Some("navigation.pop"));
     hb.pack_start(&back);
-    let tl = gtk::Label::builder().xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-title"]).valign(gtk::Align::Center).build();
+    let tl = gtk::Label::builder().xalign(0.0).max_width_chars(26 * 98304 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304)).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-title"]).valign(gtk::Align::Center).build();
     hb.pack_start(&tl);
+    fit_title(&hb, &tl);
     (hb, tl)
+}
+
+/// A title that needs more than two lines beside the bar's buttons gets a little smaller, and else ends in "…":
+/// the bar gives it the width two lines need, even when that runs off the screen.
+fn fit_title(hb: &adw::HeaderBar, tl: &gtk::Label) {
+    let fit = {
+        let (hb, tl) = (hb.downgrade(), tl.downgrade());
+        move || {
+            let (Some(hb), Some(tl)) = (hb.upgrade(), tl.upgrade()) else { return };
+            let least = |w: &gtk::Widget| w.measure(gtk::Orientation::Horizontal, -1).0;
+            let Some(window) = hb.root().map(|r| r.width()).filter(|w| *w > 0) else { return };
+            // (Everything in the bar but the title has a fixed width.)
+            let room = window - (least(hb.upcast_ref()) - least(tl.upcast_ref())) - 2;
+            let smaller = |scale: f64| {
+                let a = gtk::pango::AttrList::new();
+                if scale < 1.0 {
+                    a.insert(gtk::pango::AttrFloat::new_scale(scale));
+                }
+                a
+            };
+            let two_lines = |scale: f64, mode: gtk::pango::WrapMode| {
+                let l = tl.create_pango_layout(Some(tl.text().as_str()));
+                l.set_attributes(Some(&smaller(scale)));
+                l.set_wrap(mode);
+                l.set_width(room * gtk::pango::SCALE);
+                l.line_count() <= 2 && l.pixel_size().0 <= room
+            };
+            // (With its words whole if that's possible.)
+            let sizes = [1.0, 0.9, 0.8, 0.72];
+            let fits = [gtk::pango::WrapMode::Word, gtk::pango::WrapMode::WordChar].into_iter().find_map(|mode| sizes.into_iter().find(|s| two_lines(*s, mode)));
+            tl.set_attributes(Some(&smaller(fits.unwrap_or(1.0))));
+            tl.set_wrap(fits.is_some());
+        }
+    };
+    let fit = std::rc::Rc::new(fit);
+    let f = fit.clone();
+    tl.connect_label_notify(move |_| f());
+    // (Once the bar has its size: buttons may be added to it after it was made. A turned phone gives it a new one, which
+    // the window has a frame after its surface.)
+    let soon = std::rc::Rc::new(move |hb: &adw::HeaderBar, turned: bool| {
+        let (f, wait) = (fit.clone(), std::cell::Cell::new(turned));
+        hb.add_tick_callback(move |hb, _| {
+            if wait.replace(false) || hb.width() == 0 {
+                return glib::ControlFlow::Continue;
+            }
+            f();
+            glib::ControlFlow::Break
+        });
+    });
+    let watched = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let w = watched.clone();
+    hb.connect_map(move |hb| {
+        soon(hb, false);
+        let (Some(surface), s, weak) = (hb.native().and_then(|n| n.surface()), soon.clone(), hb.downgrade()) else { return };
+        let id = surface.connect_width_notify(move |_| {
+            if let Some(hb) = weak.upgrade() {
+                s(&hb, true);
+            }
+        });
+        w.replace(Some((surface, id)));
+    });
+    hb.connect_unmap(move |_| {
+        if let Some((surface, id)) = watched.take() {
+            surface.disconnect(id);
+        }
+    });
 }
 
 /// A vertical box in a scrolled, width-clamped column (the usual screen body).

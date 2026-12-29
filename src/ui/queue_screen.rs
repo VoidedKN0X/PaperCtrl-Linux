@@ -110,7 +110,7 @@ fn card(win: &Window, i: &Item, many_servers: bool) -> gtk::Box {
     col.set_hexpand(true);
     let title = i.document_title.clone().or_else(|| i.meta.title.clone().filter(|t| !t.trim().is_empty())).unwrap_or_else(|| i.file_name.clone());
     col.append(&gtk::Label::builder().label(title).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["heading"]).build());
-    let st = gtk::Label::builder().label(status_text(i)).xalign(0.0).wrap(true).css_classes(["caption"]).build();
+    let st = gtk::Label::builder().label(status_text(i)).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["caption"]).build();
     st.add_css_class(if i.status == Status::Failed { "error-text" } else { "dim-label" });
     col.append(&st);
     // Brought back from a damaged list: where it was meant to go isn't known.

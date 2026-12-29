@@ -64,5 +64,7 @@
 "The server sent this change on to another address ({host}), so it wasn't carried out. Check the server address in PaperCtrl.": "Der Server hat diese Änderung an eine andere Adresse ({host}) weitergeleitet, deshalb wurde sie nicht ausgeführt. Prüfe die Serveradresse in PaperCtrl.",
 "The server didn't answer, so it isn't known whether this was done. Check first before you do it again.": "Der Server hat nicht geantwortet. Es ist nicht bekannt, ob dies ausgeführt wurde. Prüfe es, bevor du es wiederholst.",
 "Waiting for this phone's keyring": "Warten auf den Schlüsselbund dieses Telefons",
-"It keeps your logins safe and hasn't answered yet. Nothing is lost: PaperCtrl goes on by itself when it answers. If this stays, check that gnome-keyring is installed and running.": "Er bewahrt deine Anmeldungen sicher auf und hat noch nicht geantwortet. Nichts ist verloren: PaperCtrl macht von selbst weiter, sobald er antwortet. Bleibt das so, prüfe, ob gnome-keyring installiert ist und läuft."
+"It keeps your logins safe and hasn't answered yet. Nothing is lost: PaperCtrl goes on by itself when it answers. If this stays, check that gnome-keyring is installed and running.": "Er bewahrt deine Anmeldungen sicher auf und hat noch nicht geantwortet. Nichts ist verloren: PaperCtrl macht von selbst weiter, sobald er antwortet. Bleibt das so, prüfe, ob gnome-keyring installiert ist und läuft.",
+"Confirm with your phone's password": "Bestätige mit dem Passwort deines Smartphones",
+"Couldn't confirm it's you. Nothing was deleted.": "Konnte nicht bestätigen, dass du es bist. Es wurde nichts gelöscht."
 }

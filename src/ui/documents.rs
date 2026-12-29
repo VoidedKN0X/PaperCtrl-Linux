@@ -140,7 +140,10 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
             let q = st.query.clone();
             let m = md.borrow().clone();
             let grid = prefs::load().documents_grid;
-            search.set_placeholder_text(Some(&f("Search {mode}", &[("mode", &q.text_mode.label())])));
+            // (In the middle of the sentence, so without its capital; German has it first.)
+            let mode = q.text_mode.label();
+            let mode = if crate::i18n::language() == "de" || q.text_mode == TextMode::Asn { mode.to_string() } else { mode.to_lowercase() };
+            search.set_placeholder_text(Some(&f("Search {mode}", &[("mode", &mode)])));
             // Toolbar: filters, sort, list/grid, saved views.
             widgets::clear_box(&toolbar);
             let fb = gtk::ToggleButton::builder().active(q.filter_count() > 0).build();

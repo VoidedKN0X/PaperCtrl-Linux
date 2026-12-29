@@ -497,7 +497,7 @@ pub fn row(doc: &Document, md: &Metadata, selected: bool, selecting: bool) -> gt
     col.append(&gtk::Label::builder().label(title_of(doc)).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["doc-title"]).build());
     let meta: Vec<String> = [md.correspondent(doc.correspondent).map(|o| o.name.clone()), md.document_type(doc.document_type).map(|o| o.name.clone())].into_iter().flatten().collect();
     if !meta.is_empty() {
-        col.append(&gtk::Label::builder().label(meta.join("  ·  ")).xalign(0.0).wrap(true).css_classes(["caption", "dim-label"]).build());
+        col.append(&gtk::Label::builder().label(meta.join("  ·  ")).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["caption", "dim-label"]).build());
     }
     if let Some(h) = doc.search_hit.as_ref().and_then(|h| h.highlights.as_deref()).filter(|h| !h.trim().is_empty()) {
         let l = gtk::Label::builder().xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["caption"]).build();
