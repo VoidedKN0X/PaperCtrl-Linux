@@ -4,6 +4,10 @@ What changed in each release of PaperCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.PaperCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.28 (2026-12-29)
+
+**Fixed: a document's notes scroll when your finger is on the text of a long note.** Before, the page stood still there and the text was marked instead, and in very large text a tap could make the page jump. A tap by finger no longer marks anything; with a mouse you can still mark and copy the text. Tested on a PC with the phone's system, a finger on its screen and a made-up server, in normal and in very large text; also zooming in and out with two fingers in a PDF and in a photo, which was already right. On a Fairphone 6: the update from 1.0.27 with an app PIN, a wrong PIN, long notes, locking and unlocking, and a restart. Not tried: a real Paperless server, a real finger on the phone.
+
 ## v1.0.27 (2026-12-29)
 
 **Fixed: selected documents have their bar for themselves.** Until now the tabs lay over the middle of it, so the number of selected documents and some of its buttons were hidden. While documents are selected the tabs make place, and they come back when you clear the selection, after an action and when you change to another tab. Esc on a keyboard also ends the selection. In very large text the bar fits on the screen, with the number in sight, also in German and French. Tested on a PC with the phone's system and a made-up server: the Inbox, the list and the grid at normal and twice the text size, a selection on its side and back, the last document in sight above the bar, a selection you leave open for your profile and come back to, and 100 starts in a row. On a Fairphone 6: the update from 1.0.26 with a PIN, lock and unlock, and a selection that made place for its bar, used to choose a tag, and ended with Esc. Not tried: a real Paperless server, a real finger, and turning the phone itself.
