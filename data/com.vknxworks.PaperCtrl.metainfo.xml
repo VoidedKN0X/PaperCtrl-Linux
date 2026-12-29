@@ -91,6 +91,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.27" date="2026-12-29">
+      <description>
+        <p>Until now the tabs lay over the middle of it, so the number of selected documents and some of its buttons were hidden. While documents are selected the tabs make place, and they come back when you clear the selection, after an action and when you change to another tab. Esc on a keyboard also ends the selection. In very large text the bar fits on the screen, with the number in sight, also in German and French. Tested on a PC with the phone's system and a made-up server: the Inbox, the list and the grid at normal and twice the text size, a selection on its side and back, the last document in sight above the bar, a selection you leave open for your profile and come back to, and 100 starts in a row. On a Fairphone 6: the update from 1.0.26 with a PIN, lock and unlock, and a selection that made place for its bar, used to choose a tag, and ended with Esc. Not tried: a real Paperless server, a real finger, and turning the phone itself.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/PaperCtrl-Linux/releases/tag/v1.0.27</url>
+    </release>
     <release version="1.0.26" date="2026-12-29">
       <description>
         <p>In "Manage pages" and in a scan, a page you hold and drag goes to the place where you let go. The app no longer closes by itself when you leave "Permissions" before the server has answered. Closed pages leave the memory: after opening a document's details 24 times the app held about 40 MB instead of 60, measured on a PC. With the phone on its side, the field you type in stays in sight above the keyboard, the PIN page can be scrolled, and long menus scroll to their last line. Tested on a PC with the phone's system and a made-up server: moving, turning and saving pages, deleting a tag and a share link, answers that come six seconds late, every page upright and on its side, also in large text, and 100 starts in a row. On a Fairphone 6: the update from 1.0.25 with a PIN, lock and unlock, a moved page saved in its new place, a tag deleted, and "Permissions" opened and closed. Not tried: a real Paperless server, a real finger, and turning the phone itself.</p>
