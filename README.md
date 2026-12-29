@@ -152,8 +152,7 @@ Phosh offers apps no wallpaper colours (Material You), so PaperCtrl works its to
 colour chosen in the phone's settings (libadwaita's system accent) the same way Android does from its own
 colour. **The app icon** is the Android one on its dark tile: a desktop icon can't switch between the
 light and dark tile with the theme, and Phosh has no themed (monochrome) icons. **The theme choice**
-(System, Light, Dark, Pure black) stays in Settings, while the Android app only follows the phone: Phosh
-apps can be asked for their own.
+in Settings has Pure black besides System, Light and Dark.
 
 ## Build
 
