@@ -26,7 +26,7 @@ pub fn pick_files(win: &Window) {
 
 pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
     let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    root.append(&widgets::tab_title(t("Scan")));
+    root.append(&widgets::tab_title(win, t("Scan")));
     let queue_btn = gtk::Button::builder().css_classes(["flat"]).tooltip_text(t("Upload queue")).build();
     let qo = gtk::Overlay::new();
     qo.set_child(Some(&gtk::Image::from_icon_name("paper-upload-symbolic")));

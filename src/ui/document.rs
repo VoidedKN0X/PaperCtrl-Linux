@@ -612,7 +612,7 @@ pub fn open_at(win: &Window, id: i64, at: Option<String>) {
         listeners: RefCell::new(vec![]),
         win: win.clone(),
     });
-    let outer = gtk::Stack::new();
+    let outer = gtk::Stack::builder().vhomogeneous(false).build();
     outer.add_named(&widgets::loading(), Some("loading"));
     // The listeners hold the screen's widgets and the model: let go once it's closed (release.rs).
     {
@@ -636,7 +636,7 @@ pub fn open_at(win: &Window, id: i64, at: Option<String>) {
     // The body, built once the document is there.
     let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
     outer.add_named(&body, Some("doc"));
-    let stack = adw::ViewStack::new();
+    let stack = adw::ViewStack::builder().vhomogeneous(false).build();
     stack.set_vexpand(true);
     // A scrollable row of tabs (PrimaryScrollableTabRow), labels never cut short.
     let switcher = gtk::Box::new(gtk::Orientation::Horizontal, 6);
@@ -645,7 +645,9 @@ pub fn open_at(win: &Window, id: i64, at: Option<String>) {
     switcher.set_margin_end(12);
     switcher.set_margin_top(4);
     switcher.set_margin_bottom(4);
-    body.append(&gtk::ScrolledWindow::builder().vscrollbar_policy(gtk::PolicyType::Never).hscrollbar_policy(gtk::PolicyType::External).child(&switcher).build());
+    let tabs_sc = gtk::ScrolledWindow::builder().vscrollbar_policy(gtk::PolicyType::Never).hscrollbar_policy(gtk::PolicyType::External).child(&switcher).build();
+    body.append(&tabs_sc);
+    crate::ui::room::only_with(win.widget(), &tabs_sc);
     let offline_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     offline_row.set_margin_start(20);
     offline_row.set_margin_end(8);
@@ -1233,7 +1235,7 @@ fn read_notes(id: i64, show: &Rc<dyn Fn(Vec<Note>)>, stack: &gtk::Stack) {
 
 fn notes_tab(win: &Window, model: &Rc<Model>) -> gtk::Widget {
     let b = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    let stack = gtk::Stack::builder().vexpand(true).build();
+    let stack = gtk::Stack::builder().vhomogeneous(false).vexpand(true).build();
     stack.add_named(&widgets::loading(), Some("loading"));
     b.append(&stack);
     let list = gtk::Box::new(gtk::Orientation::Vertical, 10);
@@ -1419,7 +1421,7 @@ fn describe_change(field: &str, change: &Value, md: &Metadata) -> String {
 }
 
 fn history_tab(model: &Rc<Model>) -> gtk::Widget {
-    let stack = gtk::Stack::builder().vexpand(true).build();
+    let stack = gtk::Stack::builder().vhomogeneous(false).vexpand(true).build();
     stack.add_named(&widgets::loading(), Some("loading"));
     let Some(s) = servers::active() else { return stack.upcast() };
     let (id, stack2, md) = (model.id, stack.clone(), model.md.borrow().clone());

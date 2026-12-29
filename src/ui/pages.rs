@@ -76,7 +76,7 @@ pub fn open(win: &Window, model: &Rc<Model>) {
     let Some(doc) = model.doc.borrow().clone() else { return };
     let server = servers::active_server();
     let support = page_edit_support(server.as_ref().map(|s| s.api_version).unwrap_or(9), server.as_ref().and_then(|s| s.server_version.as_deref()));
-    let outer = gtk::Stack::new();
+    let outer = gtk::Stack::builder().vhomogeneous(false).build();
     outer.add_named(&widgets::loading(), Some("loading"));
     let (page, header) = widgets::page(t("Pages"), &outer);
     let reset = widgets::icon_button("edit-undo-symbolic", t("Undo all changes"), |_| {});

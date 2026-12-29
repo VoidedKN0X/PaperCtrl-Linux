@@ -80,7 +80,7 @@ fn image_viewer(win: &Window, file: &LocalFile) -> gtk::Widget {
         }
     }
     // The others are read like the pictures to upload, beside the window: a large one takes seconds.
-    let stack = gtk::Stack::builder().vexpand(true).build();
+    let stack = gtk::Stack::builder().vhomogeneous(false).vexpand(true).build();
     stack.add_named(&widgets::loading(), Some("loading"));
     let (win, file, stack2) = (win.clone(), file.clone(), stack.clone());
     rt::spawn_local(async move {
@@ -194,7 +194,7 @@ fn pdf_viewer(win: &Window, file: &LocalFile) -> gtk::Widget {
     let root = gtk::Overlay::new();
     root.set_vexpand(true);
     root.add_css_class("pdf-viewer");
-    let stack = gtk::Stack::new();
+    let stack = gtk::Stack::builder().vhomogeneous(false).build();
     root.set_child(Some(&stack));
     stack.add_named(&widgets::loading(), Some("loading"));
     let path = file.path.clone();

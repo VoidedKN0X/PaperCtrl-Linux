@@ -64,9 +64,10 @@ impl Window {
             .default_width(400)
             .default_height(800)
             .width_request(360)
-            .height_request(294)
+            .height_request(140)
             .build();
         crate::ui::cover::install(&win, &toasts);
+        crate::ui::calm::dialogs(&win);
         crate::rt::watch_touch(&win);
         // With background work on (uploads, the inbox reminder, ntfy), closing the window keeps it running.
         win.connect_close_request(|w| {

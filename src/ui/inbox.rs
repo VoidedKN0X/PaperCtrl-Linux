@@ -20,10 +20,11 @@ use crate::ui::window::Window;
 
 pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
     let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    root.append(&widgets::tab_title(t("Inbox")));
+    root.append(&widgets::tab_title(win, t("Inbox")));
     let bars = gtk::Box::new(gtk::Orientation::Vertical, 0);
     root.append(&bars);
-    let stack = gtk::Stack::builder().vexpand(true).build();
+    crate::ui::room::only_with(win.widget(), &bars);
+    let stack = gtk::Stack::builder().vhomogeneous(false).vexpand(true).build();
     root.append(&stack);
     let bottom = gtk::Box::new(gtk::Orientation::Vertical, 0);
     root.append(&bottom);

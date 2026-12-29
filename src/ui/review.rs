@@ -52,7 +52,7 @@ pub fn open(win: &Window) {
     let discard = widgets::icon_button("edit-clear-all-symbolic", t("Discard scan"), |_| {});
     header.pack_end(&discard);
     header.pack_end(&save_pdf);
-    let stack = gtk::Stack::builder().vexpand(true).build();
+    let stack = gtk::Stack::builder().vhomogeneous(false).vexpand(true).build();
     root.append(&stack);
     let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
     col.append(&widgets::text(t("Tap a page to crop, rotate or change its filter. Long-press and drag to reorder."), &["caption", "dim-label"]).tap_margins());
@@ -321,7 +321,7 @@ pub fn page_edit(win: &Window, id: &str) {
     let show_result = Rc::new(Cell::new(false));
     let toggle = widgets::icon_button("view-reveal-symbolic", t("Show result"), |_| {});
     header.pack_end(&toggle);
-    let stage = gtk::Stack::builder().vexpand(true).margin_start(20).margin_end(20).margin_top(16).margin_bottom(16).build();
+    let stage = gtk::Stack::builder().vhomogeneous(false).vexpand(true).margin_start(20).margin_end(20).margin_top(16).margin_bottom(16).build();
     root.append(&stage);
     stage.add_named(&widgets::loading(), Some("loading"));
     let photo_pic = gtk::Picture::builder().content_fit(gtk::ContentFit::Contain).can_shrink(true).build();

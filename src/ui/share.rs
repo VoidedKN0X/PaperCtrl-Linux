@@ -89,7 +89,7 @@ impl Copies {
 
 pub fn open(win: &Window, list: Vec<gtk::gio::File>) {
     let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    let stack = gtk::Stack::builder().vexpand(true).build();
+    let stack = gtk::Stack::builder().vhomogeneous(false).vexpand(true).build();
     stack.add_named(&widgets::loading(), Some("loading"));
     let (page, _) = widgets::page(t("Upload to Paperless"), &stack);
     win.push(&page);

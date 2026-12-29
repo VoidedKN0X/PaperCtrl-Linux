@@ -150,7 +150,7 @@ fn stats_view(s: &Statistics) -> gtk::Box {
 
 pub fn tab(win: &Window, _header: &adw::HeaderBar) -> gtk::Widget {
     let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    root.append(&widgets::tab_title(t("Organise")));
+    root.append(&widgets::tab_title(win, t("Organise")));
     let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
     body.set_margin_bottom(widgets::BOTTOM_CLEARANCE);
     root.append(&widgets::scroll(&body));
@@ -234,7 +234,7 @@ fn object_list(win: &Window, kind: Kind) {
     let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let search = gtk::SearchEntry::builder().placeholder_text(t("Search")).margin_start(20).margin_end(20).margin_top(6).margin_bottom(6).build();
     root.append(&search);
-    let stack = gtk::Stack::builder().vexpand(true).build();
+    let stack = gtk::Stack::builder().vhomogeneous(false).vexpand(true).build();
     stack.add_named(&widgets::loading(), Some("loading"));
     root.append(&stack);
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["doc-list"]).build();
@@ -666,7 +666,7 @@ fn choices_of(rows: &ChoiceRows) -> Vec<Choice> {
 /// Deleted documents, until the trash is emptied: select to restore.
 fn trash(win: &Window) {
     let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    let stack = gtk::Stack::builder().vexpand(true).build();
+    let stack = gtk::Stack::builder().vhomogeneous(false).vexpand(true).build();
     stack.add_named(&widgets::loading(), Some("loading"));
     stack.add_named(&widgets::empty("user-trash-symbolic", t("The trash is empty"), Some(t("Deleted documents, until the trash is emptied"))), Some("empty"));
     let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -790,7 +790,7 @@ fn failed_imports(win: &Window) {
     col.set_margin_end(20);
     col.set_margin_top(6);
     col.set_margin_bottom(32);
-    let stack = gtk::Stack::builder().vexpand(true).build();
+    let stack = gtk::Stack::builder().vhomogeneous(false).vexpand(true).build();
     stack.add_named(&widgets::loading(), Some("loading"));
     stack.add_named(&widgets::scroll(&col), Some("list"));
     stack.add_named(&widgets::empty("dialog-error-symbolic", t("No failed imports"), Some(t("Every file Paperless was given has been added, or the failures were already dismissed."))), Some("empty"));
@@ -888,7 +888,7 @@ fn bundles(win: &Window) {
     col.set_margin_end(20);
     col.set_margin_top(6);
     col.set_margin_bottom(32);
-    let stack = gtk::Stack::builder().vexpand(true).build();
+    let stack = gtk::Stack::builder().vhomogeneous(false).vexpand(true).build();
     stack.add_named(&widgets::loading(), Some("loading"));
     stack.add_named(&widgets::scroll(&col), Some("list"));
     stack.add_named(&widgets::empty("insert-link-symbolic", t("No bundles yet"), Some(t("Select documents in the Documents tab and choose \"Share as one link\" to make one."))), Some("empty"));
@@ -1044,7 +1044,7 @@ pub fn open_offline(win: &Window) {
     col.set_margin_end(20);
     col.set_margin_top(6);
     col.set_margin_bottom(32);
-    let stack = gtk::Stack::builder().vexpand(true).build();
+    let stack = gtk::Stack::builder().vhomogeneous(false).vexpand(true).build();
     stack.add_named(&widgets::scroll(&col), Some("list"));
     stack.add_named(&widgets::empty("folder-download-symbolic", t("Nothing kept yet"), Some(t("Open a document and choose \"Keep on this phone\" from its menu to read it without a connection."))), Some("empty"));
     let (page, _) = widgets::page(t("Kept on this phone"), &stack);

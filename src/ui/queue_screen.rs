@@ -42,7 +42,7 @@ pub fn open(win: &Window) {
     body.set_margin_end(20);
     body.set_margin_top(4);
     body.set_margin_bottom(24);
-    let stack = gtk::Stack::builder().vexpand(true).build();
+    let stack = gtk::Stack::builder().vhomogeneous(false).vexpand(true).build();
     stack.add_named(&widgets::scroll(&body), Some("list"));
     stack.add_named(&gtk::Box::new(gtk::Orientation::Vertical, 0), Some("loading"));
     stack.add_named(&widgets::empty("paper-upload-symbolic", t("Can't open what's waiting on this phone"), Some(t("The upload queue is stored encrypted on this phone and can't be opened right now. Nothing has been deleted. Go to the Scan tab to try again."))), Some("unreadable"));
