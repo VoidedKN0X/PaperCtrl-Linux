@@ -25,6 +25,7 @@ pub mod scan_tab;
 pub mod scanner;
 pub mod says;
 pub mod toast_button;
+pub mod touchtext;
 pub mod settings;
 pub mod setup;
 pub mod share;

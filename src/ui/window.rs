@@ -72,6 +72,7 @@ impl Window {
         crate::ui::cover::install(&win, &toasts);
         crate::ui::calm::dialogs(&win);
         crate::ui::inview::pages(&win);
+        crate::ui::touchtext::install(&win);
         crate::rt::watch_touch(&win);
         // With background work on (uploads, the inbox reminder, ntfy), closing the window keeps it running.
         win.connect_close_request(|w| {
