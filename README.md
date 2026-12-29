@@ -58,7 +58,7 @@ with the Paperless-ngx project.
   custom fields and saved views, and restore documents from the trash, with your library's
   statistics at the top
 - **Notifications** when uploads finish or fail, a daily inbox reminder, and push from Paperless
-  through your own **ntfy** server (a Paperless workflow webhook)
+  through your own **ntfy** server (a Paperless workflow webhook). With [NtfyCtrl](https://github.com/VoidedKN0X/NtfyCtrl-Linux) installed and switched on, PaperCtrl doesn't keep running for this: NtfyCtrl's small service wakes it for each push or check. It then only keeps running while uploads wait
 - **App shortcuts** (Scan, Inbox, Search) as actions of the app's launcher entry
 - **Several servers and accounts**, two-factor sign-in, API tokens for single sign-on, self-signed
   certificates you confirm by fingerprint, and an optional home-network address you switch to yourself
@@ -71,14 +71,17 @@ with the Paperless-ngx project.
   sealed with AES-256-GCM under a key held in your keyring
 - **Back up and restore** PaperCtrl's own settings to a file (never servers, logins, tokens,
   certificates or the app lock)
-- **Ctrl Tonal look**, as in PaperCtrl 0.20 for Android: every screen built from deep tones of one colour
+- **Ctrl Tonal look**, as in PaperCtrl for Android: every screen built from deep tones of one colour
   family (soft light ones in light mode), cards and settings lists as solid rounded blocks one tone above
   the background with row icons in small tiles, open hero numbers, Android-style top bars with a square
   back button, and the floating pill tab bar (see-through in the bar tone over a blur of what scrolls under it; the selected tab on a soft
   accent pill with its name). Follow the system, light, dark or pure black. **Colour from wallpaper**
   (on by default) takes the tones from the phone's accent colour, otherwise from PaperCtrl's violet;
-  **Reduce transparency** makes the tab bar solid. Switches and tabs tick through feedbackd. The phone's
+  **Reduce transparency** makes the tab bar solid. The phone's
   own fonts only
+- **Short vibrations** when you switch tabs, flip a switch or type your PIN; a firmer one after a wrong
+  PIN. They follow the phone's own feedback setting (feedbackd): on silent nothing vibrates. The app has
+  no switch of its own for them.
 - **A hidden easter egg** while reviewing scans
 - **English, Dutch, French and German**: the app follows your phone's language
 
@@ -143,14 +146,13 @@ and sharing a file from PaperCtrl opens the system's app chooser. Push comes str
 server instead of through the ntfy app (PaperCtrl subscribes to its own topic in the background), the
 launcher shortcuts are the actions of the app's menu entry, and background work runs in PaperCtrl's own
 process, which keeps running with the window closed and starts at login while uploads wait, the inbox
-reminder or push is on. Fingerprint unlock uses fprintd, and resetting a forgotten PIN asks for the
-fingerprint when one is enrolled (Phosh has no screen-lock prompt for apps). The ASN reader uses zbar
+reminder or push is on. Fingerprint unlock uses fprintd, and resetting a forgotten PIN asks for your phone's password (Phosh has no screen-lock prompt for apps). The ASN reader uses zbar
 for QR codes and the common 1D barcodes, and rxing (a port of ZXing) for Data Matrix labels. **Colour from wallpaper**:
 Phosh offers apps no wallpaper colours (Material You), so PaperCtrl works its tones out from the accent
 colour chosen in the phone's settings (libadwaita's system accent) the same way Android does from its own
 colour. **The app icon** is the Android one on its dark tile: a desktop icon can't switch between the
 light and dark tile with the theme, and Phosh has no themed (monochrome) icons. **The theme choice**
-(System, Light, Dark, Pure black) stays in Settings, while Android 0.20 only follows the phone: Phosh
+(System, Light, Dark, Pure black) stays in Settings, while the Android app only follows the phone: Phosh
 apps can be asked for their own.
 
 ## Build
