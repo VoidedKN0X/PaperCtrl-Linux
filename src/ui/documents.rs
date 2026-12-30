@@ -71,6 +71,7 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
 
     let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let search = gtk::SearchEntry::builder().hexpand(true).margin_start(20).margin_end(20).margin_top(2).build();
+    crate::ui::widgets::said_as(&search, t("Search"));
     root.append(&search);
     MODEL.with(|m| m.replace(Some((model.clone(), search.clone()))));
     let suggest_box = gtk::Box::new(gtk::Orientation::Horizontal, 6);
@@ -143,7 +144,9 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
             // (In the middle of the sentence, so without its capital; German has it first.)
             let mode = q.text_mode.label();
             let mode = if crate::i18n::language() == "de" || q.text_mode == TextMode::Asn { mode.to_string() } else { mode.to_lowercase() };
-            search.set_placeholder_text(Some(&f("Search {mode}", &[("mode", &mode)])));
+            // (In large text there is no room for the whole sentence: the magnifying glass says "search".)
+            let hint = if widgets::large() { q.text_mode.label().to_string() } else { f("Search {mode}", &[("mode", &mode)]) };
+            search.set_placeholder_text(Some(&hint));
             // Toolbar: filters, sort, list/grid, saved views.
             widgets::clear_box(&toolbar);
             let fb = gtk::ToggleButton::builder().active(q.filter_count() > 0).build();
@@ -468,6 +471,7 @@ pub fn filter_sheet(win: &Window, initial: Query, md: Rc<Metadata>, on_apply: im
     let reset = gtk::Button::builder().label(t("Reset")).css_classes(["flat"]).build();
     header.pack_start(&reset);
     let apply = widgets::cta(t("Show results"), None, |_| {});
+    widgets::words_whole(&apply);
     apply.set_hexpand(true);
     let on_apply = Rc::new(on_apply);
     {
@@ -590,6 +594,7 @@ pub fn filter_sheet(win: &Window, initial: Query, md: Rc<Metadata>, on_apply: im
             if feats.barcode_search || !cur.barcode.trim().is_empty() {
                 let g = Group::new(None).with_footer(t("Finds documents by the contents of their barcodes or QR codes, when your server stores those"));
                 let e = adw::EntryRow::builder().title(t("Barcode contains")).text(&cur.barcode).build();
+                crate::ui::hint::fits(&e);
                 e.add_prefix(&gtk::Image::from_icon_name("paper-qr-symbolic"));
                 let q2 = q.clone();
                 e.connect_changed(move |e| q2.borrow_mut().barcode = e.text().chars().take(200).collect());

@@ -348,6 +348,7 @@ fn ntfy(win: &Window) {
             body.append(&intro);
             let g = Group::new(None).with_footer(t("Your ntfy server, for example https://ntfy.example.com. PaperCtrl's own notifications about uploads and the inbox reminder keep working without it."));
             let server = adw::EntryRow::builder().title(t("ntfy server")).text(&p.push_server).input_purpose(gtk::InputPurpose::Url).show_apply_button(true).build();
+            crate::ui::hint::fits(&server);
             {
                 let again = again.clone();
                 server.connect_apply(move |e| {

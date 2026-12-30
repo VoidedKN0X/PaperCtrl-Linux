@@ -177,6 +177,24 @@ pub fn is_open() -> bool {
     VAULT_KEY.lock().map(|k| k.is_some()).unwrap_or(false)
 }
 
+/// For tests that turn the lock on or use its key: one at a time.
+#[cfg(test)]
+pub static ONE: Mutex<()> = Mutex::new(());
+
+/// For tests: the lock on and open, without the keyring; and off again, the way [turn_off] leaves it.
+#[cfg(test)]
+pub fn on_with(key: [u8; 32]) {
+    assert!(FILE.by_pin(|now| (now.pin_salt, now.pin_wrapped, now.pin_length) = ("c2FsdA==".into(), "a2V5".into(), 6)));
+    *VAULT_KEY.lock().unwrap() = Some(key);
+}
+
+#[cfg(test)]
+pub fn off_now() -> bool {
+    let off = FILE.turn_off();
+    *VAULT_KEY.lock().unwrap() = None;
+    off
+}
+
 fn derive_kek(pin: &str, salt: &[u8]) -> Option<[u8; 32]> {
     let pepper = keys::get(keys::LOCK_PEPPER, true)?;
     let mut stretched = [0u8; 32];
@@ -403,9 +421,10 @@ fn turn_off(still: impl Fn() -> bool) -> bool {
     if !guard::mark_clear(crate::app_id()) {
         return false;
     }
-    // Test hook: CTRL_TEST_SLOW_OFF=4 makes it take that many seconds.
+    // Test hook: CTRL_TEST_SLOW_OFF=4 makes it take that many seconds, and tokens are sealed again meanwhile if they may be.
     #[cfg(feature = "testhooks")]
     if let Some(s) = std::env::var("CTRL_TEST_SLOW_OFF").ok().and_then(|v| v.parse().ok()) {
+        let _ = crate::data::servers::seal_tokens();
         std::thread::sleep(std::time::Duration::from_secs(s));
     }
     // The phone may have locked meanwhile (the keyring can take long to answer): then the lock stays on, as it does for a
@@ -454,6 +473,7 @@ mod tests {
 
     #[test]
     fn a_sealed_login_keeps_the_lock_on_while_it_can_be_opened() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
         let with = |k: Option<[u8; 32]>| *VAULT_KEY.lock().unwrap() = k;
         assert!(!needs_key(""));
         assert!(!needs_key("plain"));

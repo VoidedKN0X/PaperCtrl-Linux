@@ -1,4 +1,5 @@
 {
+"Serial number (ASN)": "Seriennummer (ASN)",
 "Add a choice": "Möglichkeit hinzufügen",
 "Remove this choice": "Diese Möglichkeit entfernen",
 "Each choice needs a text of its own": "Jede Möglichkeit braucht einen eigenen Text",
@@ -146,8 +147,8 @@
 "Current": "Aktuell",
 "Current version": "Aktuelle Version",
 "Custom field": "Benutzerdefiniertes Feld",
-"Custom fields": "Benutzerdefinierte Felder",
-"Daily inbox reminder": "Tägliche Posteingangserinnerung",
+"Custom fields": "Benutzer­definierte Felder",
+"Daily inbox reminder": "Tägliche Posteingangs­erinnerung",
 "Dark": "Dunkel",
 "Date": "Datum",
 "Dates": "Daten",
@@ -624,7 +625,7 @@
 "Whole number": "Ganzzahl",
 "With the app lock on, an upload that's already sending still finishes when PaperCtrl locks. Uploads that haven't started yet and the daily inbox reminder wait until you unlock PaperCtrl, because the login stays encrypted while it's locked. Push from Paperless through ntfy keeps working.": "Bei eingeschalteter App-Sperre wird ein Upload, der schon gesendet wird, auch dann fertig, wenn PaperCtrl sperrt. Uploads, die noch nicht begonnen haben, und die tägliche Posteingangserinnerung warten, bis du PaperCtrl entsperrst, weil die Anmeldung im gesperrten Zustand verschlüsselt bleibt. Push von Paperless über ntfy funktioniert weiter.",
 "Without tags": "Ohne Tags",
-"Words or pattern to match": "Wörter oder Muster zum Abgleichen",
+"Words or pattern": "Wörter oder Muster",
 "Wrong PIN": "Falsche PIN",
 "Wrong username or password.": "Falscher Benutzername oder falsches Passwort.",
 "Yes / no": "Ja / nein",
@@ -722,5 +723,5 @@
 "The server sent this change on to another address ({host}), so it wasn't carried out. Check the server address in PaperCtrl.": "Der Server hat diese Änderung an eine andere Adresse ({host}) weitergeleitet, deshalb wurde sie nicht ausgeführt. Prüfe die Serveradresse in PaperCtrl.",
 "The server didn't answer, so it isn't known whether this was done. Check first before you do it again.": "Der Server hat nicht geantwortet. Es ist nicht bekannt, ob dies ausgeführt wurde. Prüfe es, bevor du es wiederholst.",
 "Waiting for this phone's keyring": "Warten auf den Schlüsselbund dieses Telefons",
-"It keeps your logins safe and hasn't answered yet. Nothing is lost: PaperCtrl goes on by itself when it answers. If this stays, check that gnome-keyring is installed and running.": "Er bewahrt deine Anmeldungen sicher auf und hat noch nicht geantwortet. Nichts ist verloren: PaperCtrl macht von selbst weiter, sobald er antwortet. Bleibt das so, prüfe, ob gnome-keyring installiert ist und läuft."
+"It keeps your logins safe and hasn't answered yet. Nothing is lost: PaperCtrl goes on by itself when it answers. If this stays, check that the phone's keyring is running.": "Er bewahrt deine Anmeldungen sicher auf und hat noch nicht geantwortet. Nichts ist verloren: PaperCtrl macht von selbst weiter, sobald er antwortet. Bleibt das so, prüfe, ob der Schlüsselbund des Telefons läuft."
 }

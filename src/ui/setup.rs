@@ -59,6 +59,7 @@ fn form(win: &Window, pushed: bool) -> (gtk::Widget, ()) {
 
     let entry = |label: &str, placeholder: &str, purpose: gtk::InputPurpose| -> adw::EntryRow {
         let e = adw::EntryRow::builder().title(label).input_purpose(purpose).build();
+        crate::ui::hint::fits(&e);
         if !placeholder.is_empty() {
             e.set_tooltip_text(Some(placeholder));
         }
@@ -120,8 +121,11 @@ fn form(win: &Window, pushed: bool) -> (gtk::Widget, ()) {
     let pw_box = gtk::Box::new(gtk::Orientation::Vertical, 10);
     let pw_list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
     let username = adw::EntryRow::builder().title(t("Username")).build();
+    crate::ui::hint::fits(&username);
     let password = adw::PasswordEntryRow::builder().title(t("Password")).build();
+    crate::ui::hint::fits(&password);
     let code = adw::EntryRow::builder().title(t("Authentication code")).input_purpose(gtk::InputPurpose::Digits).visible(false).build();
+    crate::ui::hint::fits(&code);
     pw_list.append(&username);
     pw_list.append(&password);
     pw_list.append(&code);
@@ -142,6 +146,7 @@ fn form(win: &Window, pushed: bool) -> (gtk::Widget, ()) {
     tok_box.set_visible(false);
     let tok_list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
     let token = adw::PasswordEntryRow::builder().title(t("API token")).build();
+    crate::ui::hint::fits(&token);
     tok_list.append(&token);
     tok_box.append(&tok_list);
     tok_box.append(&widgets::text(t("Use a token if you sign in to Paperless with single sign-on (SSO), or if you'd rather not enter your password here. In the Paperless web app, open your profile picture → My Profile, and copy or generate the API Auth Token."), &["caption", "dim-label"]));

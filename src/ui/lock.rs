@@ -777,11 +777,13 @@ pub fn pin_request(win: &Window, req: Request, done: impl Fn() + 'static) {
                                 wrong(t("This phone's keyring didn't answer, so the lock is still on. Try again."));
                                 return;
                             }
+                            let leaving = servers::Leaving::new();
                             match servers::unseal_tokens() {
                                 Ok(()) => {
                                     busy.set(true);
                                     let off = off_thread(move || lock::disable_since(at)).await;
                                     busy.set(false);
+                                    drop(leaving);
                                     // The app locked meanwhile: it stays locked and this is asked again (what was unsealed for
                                     // this is sealed again by unlocking), or the lock is gone and so is its page.
                                     if !off && lock::locks() != at {

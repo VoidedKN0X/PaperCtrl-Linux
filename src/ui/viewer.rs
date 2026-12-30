@@ -69,29 +69,23 @@ fn cant_show(win: &Window, file: &LocalFile) -> gtk::Widget {
 
 /// A picture; one that is damaged, or of a kind that can't be read here, gets the sentence instead.
 fn image_viewer(win: &Window, file: &LocalFile) -> gtk::Widget {
-    // By GTK itself; not a photo, because GTK doesn't turn it the way it was taken. GTK takes WebP, GIF
-    // and HEIC for a drawing, an empty one.
-    let by_gtk = |file: &LocalFile| {
-        let pic = gtk::Picture::for_filename(&file.path);
-        pic.paintable().map(|p| (p.type_().name() != "GtkSvg").then(|| zoomable(&pic)))
-    };
-    if file.mime != "image/jpeg" {
-        match by_gtk(file) {
-            Some(Some(page)) => return page,
-            Some(None) => {}
-            None => return cant_show(win, file),
-        }
-    }
-    // The others are read like the pictures to upload, beside the window: a large one takes seconds.
+    // Read beside the window: a large one takes seconds.
     let stack = gtk::Stack::builder().vhomogeneous(false).vexpand(true).build();
     stack.add_named(&widgets::loading(), Some("loading"));
+    // PNG and TIFF by GTK itself, for all their colours; the others like the pictures to upload, because GTK doesn't
+    // turn a photo the way it was taken.
+    let gtk_first = matches!(file.mime.as_str(), "image/png" | "image/tiff");
     let (win, file, stack2) = (win.clone(), file.clone(), stack.clone());
     rt::spawn_local(async move {
         let path = file.path.clone();
-        let read = move || crate::pdf::decode(&path, Some(6000)).ok().map(|i| crate::pdf::texture(&i));
+        let read = move || {
+            let by_gtk = || gtk::gdk::Texture::from_filename(&path).ok();
+            let own = || crate::pdf::decode(&path, Some(6000)).ok().map(|i| crate::pdf::texture(&i));
+            if gtk_first { by_gtk().or_else(own) } else { own().or_else(by_gtk) }
+        };
         let page = match rt::run(async move { tokio::task::spawn_blocking(read).await.ok().flatten() }).await {
             Some(tex) => zoomable(&gtk::Picture::for_paintable(&tex)),
-            None => by_gtk(&file).flatten().unwrap_or_else(|| cant_show(&win, &file)),
+            None => cant_show(&win, &file),
         };
         stack2.add_named(&page, Some("page"));
         stack2.set_visible_child_name("page");

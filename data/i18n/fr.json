@@ -1,4 +1,5 @@
 {
+"Serial number (ASN)": "N° de série (ASN)",
 "Add a choice": "Ajouter un choix",
 "Remove this choice": "Supprimer ce choix",
 "Each choice needs a text of its own": "Chaque choix doit avoir son propre texte",
@@ -624,7 +625,7 @@
 "Whole number": "Nombre entier",
 "With the app lock on, an upload that's already sending still finishes when PaperCtrl locks. Uploads that haven't started yet and the daily inbox reminder wait until you unlock PaperCtrl, because the login stays encrypted while it's locked. Push from Paperless through ntfy keeps working.": "Avec le verrouillage activé, un envoi déjà en cours se termine quand PaperCtrl se verrouille. Les envois pas encore commencés et le rappel quotidien attendent que vous déverrouilliez PaperCtrl, car la connexion reste chiffrée tant qu'il est verrouillé. Le push de Paperless via ntfy continue de fonctionner.",
 "Without tags": "Sans les étiquettes",
-"Words or pattern to match": "Mots ou motif à rechercher",
+"Words or pattern": "Mots ou motif",
 "Wrong PIN": "Code PIN incorrect",
 "Wrong username or password.": "Nom d'utilisateur ou mot de passe incorrect.",
 "Yes / no": "Oui / non",
@@ -722,5 +723,5 @@
 "The server sent this change on to another address ({host}), so it wasn't carried out. Check the server address in PaperCtrl.": "Le serveur a renvoyé cette modification vers une autre adresse ({host}), elle n'a donc pas été effectuée. Vérifiez l'adresse du serveur dans PaperCtrl.",
 "The server didn't answer, so it isn't known whether this was done. Check first before you do it again.": "Le serveur n'a pas répondu : on ne sait pas si l'action a été effectuée. Vérifiez avant de recommencer.",
 "Waiting for this phone's keyring": "En attente du trousseau de clés de ce téléphone",
-"It keeps your logins safe and hasn't answered yet. Nothing is lost: PaperCtrl goes on by itself when it answers. If this stays, check that gnome-keyring is installed and running.": "Il garde vos identifiants en sécurité et n'a pas encore répondu. Rien n'est perdu : PaperCtrl continue de lui-même dès qu'il répond. Si cela dure, vérifiez que gnome-keyring est installé et en cours d'exécution."
+"It keeps your logins safe and hasn't answered yet. Nothing is lost: PaperCtrl goes on by itself when it answers. If this stays, check that the phone's keyring is running.": "Il garde vos identifiants en sécurité et n'a pas encore répondu. Rien n'est perdu : PaperCtrl continue de lui-même dès qu'il répond. Si cela dure, vérifiez que le trousseau du téléphone est en cours d'exécution."
 }

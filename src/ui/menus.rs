@@ -23,6 +23,14 @@ pub fn fill(pop: &gtk::Popover, lines: &impl IsA<gtk::Widget>) {
     pop.connect_map(fit);
 }
 
+/// What stands in a line of such a menu; the words go on where they are wider than the screen (large text).
+pub fn line(label: &str, icon: &str) -> gtk::Box {
+    let b = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    b.append(&gtk::Image::from_icon_name(icon));
+    b.append(&gtk::Label::builder().label(label).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).build());
+    b
+}
+
 /// The menu's first line, and no more height than there is.
 fn fit(pop: &gtk::Popover) {
     if let (Some(sc), Some(room)) = (pop.child().and_downcast::<gtk::ScrolledWindow>(), room(pop)) {

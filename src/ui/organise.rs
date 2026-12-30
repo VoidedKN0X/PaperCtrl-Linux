@@ -240,6 +240,8 @@ struct Item {
 fn object_list(win: &Window, kind: Kind) {
     let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let search = gtk::SearchEntry::builder().placeholder_text(t("Search")).margin_start(20).margin_end(20).margin_top(6).margin_bottom(6).build();
+    crate::ui::hint::fits(&search);
+    crate::ui::widgets::said_as(&search, t("Search"));
     root.append(&search);
     let stack = gtk::Stack::builder().vhomogeneous(false).vexpand(true).build();
     stack.add_named(&widgets::loading(), Some("loading"));
@@ -415,6 +417,7 @@ fn edit_sheet(win: &Window, kind: Kind, item: Option<Item>, after: Rc<dyn Fn()>)
     body.set_margin_bottom(18);
     let g = Group::new(None);
     let name = adw::EntryRow::builder().title(t("Name")).text(item.as_ref().map(|i| i.name.clone()).unwrap_or_default()).build();
+    crate::ui::hint::fits(&name);
     g.add(&name);
     body.append(&g.root);
     let color = Rc::new(RefCell::new(s("color").unwrap_or_else(|| TAG_COLORS[0].into())));
@@ -453,6 +456,7 @@ fn edit_sheet(win: &Window, kind: Kind, item: Option<Item>, after: Rc<dyn Fn()>)
         body.append(&g.root);
     }
     let path = adw::EntryRow::builder().title(t("Path template")).text(s("path").or(item.as_ref().and_then(|i| i.detail.clone())).unwrap_or_default()).build();
+    crate::ui::hint::fits(&path);
     if kind == Kind::Paths {
         path.set_tooltip_text(Some("{{ created_year }}/{{ correspondent }}/{{ title }}"));
         let g = Group::new(None).with_footer("{{ created_year }}/{{ correspondent }}/{{ title }}");
@@ -464,6 +468,7 @@ fn edit_sheet(win: &Window, kind: Kind, item: Option<Item>, after: Rc<dyn Fn()>)
     let options: ChoiceRows = Rc::new(RefCell::new(vec![]));
     let existing = field.as_ref().map(|f| f.select_options()).unwrap_or_default();
     let currency = adw::EntryRow::builder().title(t("Default currency (e.g. EUR)")).text(field.as_ref().and_then(|f| f.default_currency()).unwrap_or_default()).build();
+    crate::ui::hint::fits(&currency);
     // Save only goes with a name, choices that each have a text of their own, and a whole currency or none.
     let check: Rc<dyn Fn()> = {
         // Weak: the entries hold this.
@@ -515,6 +520,7 @@ fn edit_sheet(win: &Window, kind: Kind, item: Option<Item>, after: Rc<dyn Fn()>)
             let check = Rc::downgrade(&check);
             Rc::new(move |id, text| {
                 let r = adw::EntryRow::builder().title(t("Choice")).text(text).build();
+                crate::ui::hint::fits(&r);
                 let why = widgets::text(t("Each choice needs a text of its own"), &["error", "caption"]);
                 let why = gtk::ListBoxRow::builder().child(&why).activatable(false).selectable(false).focusable(false).visible(false).build();
                 why.child().inspect(|l| l.set_margin_start(14));
@@ -574,7 +580,8 @@ fn edit_sheet(win: &Window, kind: Kind, item: Option<Item>, after: Rc<dyn Fn()>)
         currency.set_visible(*data_type.borrow() == "monetary");
         body.append(&g.root);
     }
-    let matchrow = adw::EntryRow::builder().title(t("Words or pattern to match")).text(s("match").unwrap_or_default()).build();
+    let matchrow = adw::EntryRow::builder().title(t("Words or pattern")).text(s("match").unwrap_or_default()).build();
+    crate::ui::hint::fits(&matchrow);
     if kind != Kind::Fields {
         let g = Group::new(Some(t("Automatic matching"))).with_footer(t("How Paperless decides to assign this to new documents."));
         let ins = widgets::switch_row(t("Ignore upper and lower case"), None, None, insensitive.get(), {

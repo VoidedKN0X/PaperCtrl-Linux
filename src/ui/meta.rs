@@ -21,6 +21,7 @@ pub fn editor(win: &Window, server: &str, meta: Rc<RefCell<UploadMeta>>, show_ti
     if show_title {
         let g = Group::new(None);
         let title = adw::EntryRow::builder().title(t("Title")).text(meta.borrow().title.clone().unwrap_or_default()).build();
+        crate::ui::hint::fits(&title);
         title.set_tooltip_text(Some(t("From the file name")));
         let m = meta.clone();
         title.connect_changed(move |e| m.borrow_mut().title = Some(e.text().to_string()).filter(|s| !s.is_empty()));
@@ -163,6 +164,7 @@ pub fn editor(win: &Window, server: &str, meta: Rc<RefCell<UploadMeta>>, show_ti
             single("Storage path", "folder-symbolic", m.storage_path(cur.storage_path).map(|o| o.name.clone()), m.storage_paths.iter().map(|o| PickOption { id: o.id, label: o.name.clone(), color: None, detail: o.path.clone() }).collect(), cur.storage_path, Rc::new(|m, v| m.storage_path = v));
             // ASN: typed, read from a label, or the next free one.
             let asn = adw::EntryRow::builder().title(widgets::asn_title()).text(cur.asn.map(|a| a.to_string()).unwrap_or_default()).input_purpose(gtk::InputPurpose::Digits).build();
+            crate::ui::hint::fits(&asn);
             asn.add_prefix(&gtk::Image::builder().icon_name("paper-asn-symbolic").css_classes(["dim-label"]).build());
             {
                 let meta = meta.clone();

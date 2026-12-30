@@ -8,6 +8,7 @@
 
 use std::collections::HashMap;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 
 use serde::{Deserialize, Serialize};
 
@@ -199,9 +200,34 @@ pub fn active_unread() -> Option<&'static str> {
     unread(&active_server()?)
 }
 
+/// The app lock is being turned off: nothing may be sealed with it any more, as its key goes in a moment.
+static LEAVING: AtomicBool = AtomicBool::new(false);
+
+/// [LEAVING] for as long as this lives. Made on the main thread, as every sign-in is saved there: one saved meanwhile is
+/// stored without the lock too.
+pub struct Leaving;
+
+impl Leaving {
+    pub fn new() -> Leaving {
+        LEAVING.store(true, SeqCst);
+        Leaving
+    }
+}
+
+impl Drop for Leaving {
+    fn drop(&mut self) {
+        LEAVING.store(false, SeqCst);
+    }
+}
+
+/// Whether a token saved now is sealed.
+fn seal_now() -> bool {
+    lock::enabled() && !LEAVING.load(SeqCst)
+}
+
 /// Encrypts a token for saving: with the keyring key, and also with the app lock's key when it's on.
 fn store_token(token: &str) -> anyhow::Result<String> {
-    let inner = if lock::enabled() { lock::seal(token).ok_or(Locked)? } else { token.to_string() };
+    let inner = if seal_now() { lock::seal(token).ok_or(Locked)? } else { token.to_string() };
     keys::encrypt_secret(&inner)
 }
 
@@ -349,7 +375,7 @@ pub fn refresh_details(id: &str, display_name: &str, is_superuser: bool, version
 
 /// The app lock was turned on (or the app unlocked): seal every token that isn't sealed yet.
 pub fn seal_tokens() -> anyhow::Result<()> {
-    if !lock::enabled() || !lock::is_open() {
+    if !seal_now() || !lock::is_open() {
         return Ok(());
     }
     let mut list = all();
@@ -412,6 +438,26 @@ pub fn watch(owner: &impl gtk::prelude::IsA<gtk::Widget>, f: impl Fn() + 'static
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
+
+    /// Turning the lock off: a token stored meanwhile isn't left behind sealed with a key that goes.
+    #[test]
+    fn a_token_saved_while_the_lock_goes_off_stays_readable() {
+        let _one = lock::ONE.lock().unwrap_or_else(|e| e.into_inner());
+        keys::remember(keys::CREDENTIALS, [3; 32]);
+        lock::on_with([5; 32]);
+        let plain = |e: &str| keys::decrypt_secret(e);
+        let sealed = |e: &str| lock::is_sealed(&plain(e));
+        let save = || store_token("first").unwrap();
+        assert!(sealed(&save()));
+        let leaving = Leaving::new();
+        let e = save();
+        assert!(!sealed(&e) && lock::enabled());
+        // It stays on: sealed again.
+        drop(leaving);
+        assert!(sealed(&save()));
+        assert!(lock::off_now() && !sealed(&save()));
+        assert_eq!(plain(&e), "first");
+    }
 
     /// The build machine runs the tests as root, whom a folder without write permission doesn't stop.
     fn not_as_root() {

@@ -1,4 +1,5 @@
 {
+"Serial number (ASN)": "Volgnummer (ASN)",
 "Add a choice": "Keuze toevoegen",
 "Remove this choice": "Deze keuze verwijderen",
 "Each choice needs a text of its own": "Elke keuze heeft een eigen tekst nodig",
@@ -624,7 +625,7 @@
 "Whole number": "Geheel getal",
 "With the app lock on, an upload that's already sending still finishes when PaperCtrl locks. Uploads that haven't started yet and the daily inbox reminder wait until you unlock PaperCtrl, because the login stays encrypted while it's locked. Push from Paperless through ntfy keeps working.": "Met de app-vergrendeling aan wordt een upload die al bezig is nog afgewerkt wanneer PaperCtrl vergrendelt. Uploads die nog niet begonnen zijn en de dagelijkse inbox-herinnering wachten tot je PaperCtrl ontgrendelt, omdat de login versleuteld blijft zolang de app vergrendeld is. Push van Paperless via ntfy blijft werken.",
 "Without tags": "Zonder tags",
-"Words or pattern to match": "Woorden of patroon om te herkennen",
+"Words or pattern": "Woorden of patroon",
 "Wrong PIN": "Verkeerde pincode",
 "Wrong username or password.": "Verkeerde gebruikersnaam of verkeerd wachtwoord.",
 "Yes / no": "Ja / nee",
@@ -722,5 +723,5 @@
 "The server sent this change on to another address ({host}), so it wasn't carried out. Check the server address in PaperCtrl.": "De server stuurde deze wijziging door naar een ander adres ({host}), dus ze is niet uitgevoerd. Controleer het serveradres in PaperCtrl.",
 "The server didn't answer, so it isn't known whether this was done. Check first before you do it again.": "De server gaf geen antwoord, dus het is niet bekend of dit is uitgevoerd. Kijk dat eerst na voor je het opnieuw doet.",
 "Waiting for this phone's keyring": "Wachten op de sleutelbos van deze telefoon",
-"It keeps your logins safe and hasn't answered yet. Nothing is lost: PaperCtrl goes on by itself when it answers. If this stays, check that gnome-keyring is installed and running.": "Die bewaart je aanmeldingen veilig en heeft nog niet geantwoord. Er is niets kwijt: PaperCtrl gaat vanzelf verder zodra hij antwoordt. Blijft dit zo, controleer dan of gnome-keyring geïnstalleerd is en draait."
+"It keeps your logins safe and hasn't answered yet. Nothing is lost: PaperCtrl goes on by itself when it answers. If this stays, check that the phone's keyring is running.": "Die bewaart je aanmeldingen veilig en heeft nog niet geantwoord. Er is niets kwijt: PaperCtrl gaat vanzelf verder zodra hij antwoordt. Blijft dit zo, controleer dan of de sleutelbos van de telefoon draait."
 }

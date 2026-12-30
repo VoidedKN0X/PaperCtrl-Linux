@@ -300,7 +300,7 @@ impl Window {
         let page = crate::ui::widgets::empty_with_button(
             "system-lock-screen-symbolic",
             t("Waiting for this phone's keyring"),
-            Some(t("It keeps your logins safe and hasn't answered yet. Nothing is lost: PaperCtrl goes on by itself when it answers. If this stays, check that gnome-keyring is installed and running.")),
+            Some(t("It keeps your logins safe and hasn't answered yet. Nothing is lost: PaperCtrl goes on by itself when it answers. If this stays, check that the phone's keyring is running.")),
             t("Retry"),
             move || {
                 guard::ask_again();

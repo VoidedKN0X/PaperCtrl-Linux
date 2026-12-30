@@ -1002,7 +1002,7 @@ fn menu(win: &Window, model: &Rc<Model>) -> gtk::Popover {
     let feats = server.as_ref().map(|s| crate::api::models::server_features(s.api_version, s.server_version.as_deref())).unwrap_or(crate::api::models::server_features(9, None));
     let item = |label: &str, icon: &str, destructive: bool, sensitive: bool, f: Box<dyn Fn()>| {
         let b = gtk::Button::builder().css_classes(["flat", "menu-item"]).sensitive(sensitive).build();
-        b.set_child(Some(&adw::ButtonContent::builder().can_shrink(true).label(label).icon_name(icon).halign(gtk::Align::Start).build()));
+        b.set_child(Some(&crate::ui::menus::line(label, icon)));
         if destructive {
             b.add_css_class("error-text");
         }
@@ -1080,6 +1080,8 @@ fn menu(win: &Window, model: &Rc<Model>) -> gtk::Popover {
         item(t("Remove password"), "changes-allow-symbolic", false, !busy, Box::new(move || {
             let m = m.clone();
             let pw = gtk::PasswordEntry::builder().show_peek_icon(true).placeholder_text(t("The PDF's password")).activates_default(true).build();
+            crate::ui::hint::fits(&pw);
+            crate::ui::widgets::said_as(&pw, t("The PDF's password"));
             let d = adw::AlertDialog::new(Some(t("Remove the PDF's password")), Some(t("Paperless opens the PDF with its password and saves a copy without one as a new version of this document. The password is sent to your server for that and isn't kept on this phone.")));
             d.set_extra_child(Some(&pw));
             d.add_responses(&[("cancel", t("Cancel")), ("ok", t("Remove"))]);
@@ -1142,6 +1144,8 @@ fn menu(win: &Window, model: &Rc<Model>) -> gtk::Popover {
 fn content_tab(content: &str) -> gtk::Widget {
     let b = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let find = gtk::SearchEntry::builder().placeholder_text(t("Find in text")).margin_start(20).margin_end(20).margin_top(8).build();
+    crate::ui::hint::fits(&find);
+    crate::ui::widgets::said_as(&find, t("Find in text"));
     b.append(&find);
     let matches = gtk::Label::builder().xalign(0.0).css_classes(["caption", "dim-label"]).margin_start(22).margin_top(4).visible(false).build();
     b.append(&matches);
@@ -1683,6 +1687,8 @@ fn permissions_sheet(win: &Window, model: &Rc<Model>) {
 pub fn document_search(win: &Window, exclude: i64, on_pick: impl Fn(Document) + 'static) {
     let (d, body) = sheet(win, t("Link a document"));
     let search = gtk::SearchEntry::builder().placeholder_text(t("Search")).build();
+    crate::ui::hint::fits(&search);
+    crate::ui::widgets::said_as(&search, t("Search"));
     padded(&search);
     body.append(&search);
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["doc-list"]).build();
@@ -1791,6 +1797,7 @@ fn versions_sheet(win: &Window, model: &Rc<Model>) {
     if doc.user_can_change {
         let lg = Group::new(None);
         let label = adw::EntryRow::builder().title(t("Label (optional)")).build();
+        crate::ui::hint::fits(&label);
         lg.add(&label);
         body.append(&lg.root);
         let (w, m, d2) = (win.clone(), model.clone(), dialog.clone());
@@ -1825,10 +1832,12 @@ fn email_sheet(win: &Window, model: &Rc<Model>) {
     body.append(&intro);
     let g = Group::new(None).with_footer(t("One or more addresses, separated by commas"));
     let to = adw::EntryRow::builder().title(t("To")).input_purpose(gtk::InputPurpose::Email).build();
+    crate::ui::hint::fits(&to);
     g.add(&to);
     body.append(&g.root);
     let g2 = Group::new(None);
     let subject = adw::EntryRow::builder().title(t("Subject")).text(&doc.title).build();
+    crate::ui::hint::fits(&subject);
     g2.add(&subject);
     body.append(&g2.root);
     let ml = widgets::label(t("Message"));

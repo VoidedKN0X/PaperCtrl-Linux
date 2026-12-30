@@ -1,4 +1,5 @@
 {
+"Serial number (ASN)": "Volgnummer (ASN)",
 "JPEG XL pictures can't be shown": "JPEG XL-afbeeldingen kunnen niet getoond worden",
 "Add a choice": "Keuze toevoegen",
 "Remove this choice": "Deze keuze verwijderen",
@@ -67,7 +68,7 @@
 "The server sent this change on to another address ({host}), so it wasn't carried out. Check the server address in PaperCtrl.": "De server stuurde deze wijziging door naar een ander adres ({host}), dus ze is niet uitgevoerd. Controleer het serveradres in PaperCtrl.",
 "The server didn't answer, so it isn't known whether this was done. Check first before you do it again.": "De server gaf geen antwoord, dus het is niet bekend of dit is uitgevoerd. Kijk dat eerst na voor je het opnieuw doet.",
 "Waiting for this phone's keyring": "Wachten op de sleutelbos van deze telefoon",
-"It keeps your logins safe and hasn't answered yet. Nothing is lost: PaperCtrl goes on by itself when it answers. If this stays, check that gnome-keyring is installed and running.": "Die bewaart je aanmeldingen veilig en heeft nog niet geantwoord. Er is niets kwijt: PaperCtrl gaat vanzelf verder zodra hij antwoordt. Blijft dit zo, controleer dan of gnome-keyring geïnstalleerd is en draait.",
+"It keeps your logins safe and hasn't answered yet. Nothing is lost: PaperCtrl goes on by itself when it answers. If this stays, check that the phone's keyring is running.": "Die bewaart je aanmeldingen veilig en heeft nog niet geantwoord. Er is niets kwijt: PaperCtrl gaat vanzelf verder zodra hij antwoordt. Blijft dit zo, controleer dan of de sleutelbos van de telefoon draait.",
 "Confirm with your phone's password": "Bevestig met het wachtwoord van je telefoon",
 "Couldn't confirm it's you. Nothing was deleted.": "Kon niet bevestigen dat jij het bent. Er is niets verwijderd."
 }

@@ -78,6 +78,8 @@ pub fn editor(win: &Window, start: DocEdit, md: Rc<Metadata>, fields: Vec<Custom
     let edit = Rc::new(RefCell::new(start));
     let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let title = gtk::Entry::builder().text(&edit.borrow().title).placeholder_text(t("Title")).sensitive(can_edit).margin_start(20).margin_end(20).margin_top(8).margin_bottom(4).build();
+    crate::ui::hint::fits(&title);
+    crate::ui::widgets::said_as(&title, t("Title"));
     {
         let (edit, oc) = (edit.clone(), on_change.clone());
         title.connect_changed(move |e| {
@@ -168,6 +170,7 @@ pub fn editor(win: &Window, start: DocEdit, md: Rc<Metadata>, fields: Vec<Custom
             // ASN
             {
                 let r = adw::EntryRow::builder().title(widgets::asn_title()).text(e.asn.map(|a| a.to_string()).unwrap_or_default()).sensitive(can_edit).input_purpose(gtk::InputPurpose::Digits).build();
+                crate::ui::hint::fits(&r);
                 r.add_prefix(&gtk::Image::builder().icon_name("paper-asn-symbolic").css_classes(["dim-label"]).build());
                 let (edit2, oc2) = (edit.clone(), oc.clone());
                 r.connect_changed(move |r| {
@@ -343,6 +346,7 @@ fn field_input(win: &Window, def: Option<CustomField>, value: Option<Value>, ena
         }
         _ => {
             let r = adw::EntryRow::builder().title(glib::markup_escape_text(&name)).text(s.clone().unwrap_or_default()).sensitive(enabled).build();
+            crate::ui::hint::fits(&r);
             match kind.as_str() {
                 "integer" => r.set_input_purpose(gtk::InputPurpose::Digits),
                 "float" | "monetary" => r.set_input_purpose(gtk::InputPurpose::Number),
