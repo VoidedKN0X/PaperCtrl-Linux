@@ -91,6 +91,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.30" date="2026-12-30">
+      <description>
+        <p>With long names of tags or correspondents among the suggestions, "Save" in the Edit sheet was out of reach, also at normal text size. In very large text "Empty trash", "Dismiss all" and the button that closes the upload sheet of a scan were too: words that don't fit beside a title stand under it now, and "Add pages" and "Upload" under each other. Titles of sheets, such as "Upload this document", and "Save and mark done" are no longer cut off.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/PaperCtrl-Linux/releases/tag/v1.0.30</url>
+    </release>
     <release version="1.0.29" date="2026-12-29">
       <description>
         <p>A long name without spaces, of a correspondent, a document type or a file, made some pages wider than the screen in normal or very large text. Such names now go on in the next line. The title of a page may use two lines.</p>

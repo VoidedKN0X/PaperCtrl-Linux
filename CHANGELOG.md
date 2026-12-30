@@ -4,6 +4,16 @@ What changed in each release of PaperCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.PaperCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.30 (2026-12-30)
+
+**Fixed: buttons that were off the screen.** With long names of tags or correspondents among the suggestions, "Save" in the Edit sheet was out of reach, also at normal text size. In very large text "Empty trash", "Dismiss all" and the button that closes the upload sheet of a scan were too: words that don't fit beside a title stand under it now, and "Add pages" and "Upload" under each other. Titles of sheets, such as "Upload this document", and "Save and mark done" are no longer cut off.
+
+**Damaged JPEG XL pictures no longer keep the phone busy.** They could make the system's picture reader run without end. PaperCtrl says that it can't show JPEG XL pictures, with "Open with…" as always; previews in lists show the usual sign. Drawings (SVG) can do the same to their reader, so documents that are drawings are no longer shown inside PaperCtrl either: "Open with…" hands them to another app.
+
+**The lock page on its side.** It starts at its top and goes back there after a wrong PIN, so "Wrong PIN" is in sight.
+
+Tested on a PC with the phone's system and a made-up server: damaged JPEG XL files, a drawing made to never end and a picture of 60,000 by 60,000 pixels as documents and previews, beside good ones; 15 pages in German and French in very large text and with long names; the PIN page with a keyboard and by touch, upright and on its side, "Forgot PIN?" refused and agreed to; 400 starts, half of them locked. On a Fairphone 6, with the same made-up server: the update from 1.0.29 with a PIN, a wrong and the right PIN, "Forgot PIN?" refused, five starts while locked. Not tried: a real Paperless-ngx server, the phone's own password prompt and fingerprint reader.
+
 ## v1.0.29 (2026-12-29)
 
 **Fixed: long names stay on the screen.** A long name without spaces, of a correspondent, a document type or a file, made some pages wider than the screen in normal or very large text. Such names now go on in the next line. The title of a page may use two lines.
