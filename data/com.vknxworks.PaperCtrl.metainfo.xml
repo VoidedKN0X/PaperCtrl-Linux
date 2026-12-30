@@ -91,6 +91,13 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.33" date="2026-12-30">
+      <description>
+        <p>When the keyring's password question was closed or not answered, your sign-in and settings could already be deleted although the app lock stayed on. Now nothing is erased until the keyring is open.</p>
+        <p>When it was tapped while the saved upload queue was still being read, the old queue could come back.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/PaperCtrl-Linux/releases/tag/v1.0.33</url>
+    </release>
     <release version="1.0.32" date="2026-12-30">
       <url type="details">https://github.com/VoidedKN0X/PaperCtrl-Linux/releases/tag/v1.0.32</url>
     </release>

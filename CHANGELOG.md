@@ -4,6 +4,16 @@ What changed in each release of PaperCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.PaperCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.33 (2026-12-31)
+
+**Fixed: "Forgot PIN?" asks the keyring first.** When the keyring's password question was closed or not answered, your sign-in and settings could already be deleted although the app lock stayed on. Now nothing is erased until the keyring is open.
+
+**Fixed: "Start empty" right after opening.** When it was tapped while the saved upload queue was still being read, the old queue could come back.
+
+**Better: narrow screens and large text.** The words beside the big number at the top and longer notes under a setting are no longer cut.
+
+Tested on a Fairphone 6: updating over 1.0.32 with an app PIN, a wrong and a right PIN, and five starts from the lock page. "Forgot PIN?" with the keyring's question closed, unanswered and answered late was tested on a PC with the phone's system. Not tried: turning the phone itself and a real finger on the screen.
+
 ## v1.0.32 (2026-12-30)
 
 **Turning the app lock off:** a sign-in that was saved at that very moment could be saved in the locked form and be lost, so the app asked to sign in again. What is saved while the lock goes off now stays readable, and if the lock stays on after all, everything is locked up again. (Seen in JellyCtrl on a PC with the phone's system; PaperCtrl worked the same way, but it wasn't seen there.)
