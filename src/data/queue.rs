@@ -325,6 +325,9 @@ fn update(id: &str, f: impl FnOnce(&mut Item)) -> Option<Item> {
     out
 }
 
+/// One at a time: reading the saved queue and writing it back, and "Start empty". Else the old queue could come back after it.
+static ON_DISK: Mutex<()> = Mutex::new(());
+
 /// Reads the saved queue (once per app start, and again for "Try again"). Finished items older than a
 /// week and folders no longer listed are removed, anything that was mid-upload starts over, and every
 /// unfinished item is scheduled. A sealed queue that can't be opened is left exactly as it is.
@@ -332,6 +335,12 @@ fn load() {
     let found = crate::data::keys::find(crate::data::keys::DATA, true);
     let silent = sealed::silent(&found);
     let key = found.ok().flatten();
+    // (Not while the keyring is asked: "Start empty" would stand still behind its question.)
+    let one = ON_DISK.lock().unwrap_or_else(|e| e.into_inner());
+    // "Start empty" was tapped meanwhile: nothing is left to read back, and what was added since stays.
+    if STATE.lock().is_ok_and(|s| s.loaded && !s.unreadable) {
+        return;
+    }
     let saved = read_index(key.as_ref(), crate::data::keys::made_now(crate::data::keys::DATA));
     let Some(saved) = saved else {
         if let Ok(mut s) = STATE.lock() {
@@ -340,6 +349,7 @@ fn load() {
             s.silent = silent;
             s.loaded = true;
         }
+        drop(one);
         changed();
         if silent {
             again();
@@ -380,6 +390,7 @@ fn load() {
         s.unreadable = false;
         s.loaded = true;
     }
+    drop(one);
     changed();
     for id in active {
         schedule(id, 0);
@@ -428,6 +439,7 @@ pub fn reload() {
 
 /// "Start empty": moves the queue that can't be opened aside (kept, not deleted).
 pub fn set_aside() -> bool {
+    let _one = ON_DISK.lock().unwrap_or_else(|e| e.into_inner());
     let Ok(mut s) = STATE.lock() else { return false };
     if !s.unreadable {
         return true;
@@ -1007,6 +1019,57 @@ mod tests {
         {
             let mut s = STATE.lock().unwrap();
             s.running.clear();
+            (s.items, s.loaded) = (vec![], false);
+        }
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// "Start empty" while the saved queue is being read back waits for that, so that nothing is written after it.
+    #[test]
+    fn starting_empty_waits_for_the_reading() {
+        let _one = FOLDER.lock().unwrap_or_else(|e| e.into_inner());
+        let d = dir();
+        assert!(d.starts_with(std::env::temp_dir()), "only in a test folder");
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        {
+            let mut s = STATE.lock().unwrap();
+            (s.items, s.loaded, s.unreadable, s.silent) = (vec![], true, true, false);
+        }
+        let reading = ON_DISK.lock().unwrap_or_else(|e| e.into_inner());
+        let empty = std::thread::spawn(set_aside);
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        assert!(!empty.is_finished() && unreadable());
+        // What the reading writes last goes aside with the rest.
+        std::fs::write(index(), b"old").unwrap();
+        drop(reading);
+        assert!(empty.join().unwrap() && !unreadable() && !index().exists());
+        STATE.lock().unwrap().loaded = false;
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A reading that comes after "Start empty" changes neither the new list nor its file.
+    #[test]
+    fn a_late_reading_leaves_the_new_queue_alone() {
+        let _one = FOLDER.lock().unwrap_or_else(|e| e.into_inner());
+        let d = dir();
+        assert!(d.starts_with(std::env::temp_dir()), "only in a test folder");
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let old = r#"[{"id":"new","serverId":"s","fileName":"new.pdf","mimeType":"application/pdf","sizeBytes":8,"status":"FAILED","createdAt":1,"updatedAt":1}]"#;
+        std::fs::write(index(), old).unwrap();
+        let list = read_index(None, false).unwrap();
+        // (What the file holds differs from the list, so that a reading would show.)
+        let other = old.replace("new", "old");
+        std::fs::write(index(), &other).unwrap();
+        {
+            let mut s = STATE.lock().unwrap();
+            (s.items, s.loaded, s.unreadable, s.silent) = (list.clone(), true, false, false);
+        }
+        load();
+        assert!(list.len() == 1 && items() == list && std::fs::read_to_string(index()).unwrap() == other);
+        {
+            let mut s = STATE.lock().unwrap();
             (s.items, s.loaded) = (vec![], false);
         }
         let _ = std::fs::remove_dir_all(&d);

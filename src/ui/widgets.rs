@@ -238,7 +238,7 @@ pub fn row(title: &str, subtitle: Option<&str>, icon: Option<&str>) -> adw::Acti
     if let Some(s) = subtitle.filter(|s| !s.is_empty()) {
         r.set_subtitle(&glib::markup_escape_text(s));
     }
-    r.set_subtitle_lines(4);
+    r.set_subtitle_lines(6);
     prefix_icon(&r, icon);
     r
 }
@@ -667,10 +667,16 @@ pub fn hero(label_text: &str, trailing: Option<&str>) -> (gtk::Box, gtk::Label, 
     card.set_spacing(14);
     top.append(&l);
     let tr = gtk::Label::builder().label(trailing.unwrap_or("").to_uppercase()).ellipsize(gtk::pango::EllipsizeMode::End).xalign(if large() { 0.0 } else { 1.0 }).css_classes(["hero-label"]).build();
+    // (A narrow screen cut the words on the right: two lines there.)
+    tr.set_wrap(true);
+    tr.set_lines(2);
     if large() {
         l.set_wrap(true);
-        tr.set_wrap(true);
-        tr.set_lines(2);
+    } else {
+        // (The words on the left stay whole, whatever the right ones ask for.)
+        l.set_ellipsize(gtk::pango::EllipsizeMode::None);
+        l.set_wrap(true);
+        tr.set_justify(gtk::Justification::Right);
     }
     tr.set_visible(trailing.is_some());
     top.append(&tr);
