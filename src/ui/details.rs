@@ -167,7 +167,7 @@ pub fn editor(win: &Window, start: DocEdit, md: Rc<Metadata>, fields: Vec<Custom
             }
             // ASN
             {
-                let r = adw::EntryRow::builder().title(t("Archive serial number (ASN)")).text(e.asn.map(|a| a.to_string()).unwrap_or_default()).sensitive(can_edit).input_purpose(gtk::InputPurpose::Digits).build();
+                let r = adw::EntryRow::builder().title(widgets::asn_title()).text(e.asn.map(|a| a.to_string()).unwrap_or_default()).sensitive(can_edit).input_purpose(gtk::InputPurpose::Digits).build();
                 r.add_prefix(&gtk::Image::builder().icon_name("paper-asn-symbolic").css_classes(["dim-label"]).build());
                 let (edit2, oc2) = (edit.clone(), oc.clone());
                 r.connect_changed(move |r| {

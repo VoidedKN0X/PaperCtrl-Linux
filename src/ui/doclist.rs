@@ -362,6 +362,9 @@ pub fn thumbnail(doc: &Document, width: i32, height: i32) -> gtk::Widget {
         let Ok(Some(img)) = rt::run(async move {
             let bytes = c.thumbnail(id).await?;
             Ok::<_, anyhow::Error>(tokio::task::spawn_blocking(move || {
+                if !crate::picsize::sent_opens(&bytes) {
+                    return None;
+                }
                 let _turn = crate::picsize::turn_for(&bytes);
                 crate::pdf::decode_bytes_max(&bytes, max).ok()
             }).await.ok().flatten())

@@ -162,7 +162,7 @@ pub fn editor(win: &Window, server: &str, meta: Rc<RefCell<UploadMeta>>, show_ti
             }
             single("Storage path", "folder-symbolic", m.storage_path(cur.storage_path).map(|o| o.name.clone()), m.storage_paths.iter().map(|o| PickOption { id: o.id, label: o.name.clone(), color: None, detail: o.path.clone() }).collect(), cur.storage_path, Rc::new(|m, v| m.storage_path = v));
             // ASN: typed, read from a label, or the next free one.
-            let asn = adw::EntryRow::builder().title(t("Archive serial number (ASN)")).text(cur.asn.map(|a| a.to_string()).unwrap_or_default()).input_purpose(gtk::InputPurpose::Digits).build();
+            let asn = adw::EntryRow::builder().title(widgets::asn_title()).text(cur.asn.map(|a| a.to_string()).unwrap_or_default()).input_purpose(gtk::InputPurpose::Digits).build();
             asn.add_prefix(&gtk::Image::builder().icon_name("paper-asn-symbolic").css_classes(["dim-label"]).build());
             {
                 let meta = meta.clone();
@@ -204,6 +204,16 @@ pub fn editor(win: &Window, server: &str, meta: Rc<RefCell<UploadMeta>>, show_ti
                         }
                     });
                 });
+                // (In large text there is no room for it beside the field: the whole sheet got wider than the screen.)
+                if widgets::large() {
+                    widgets::words_whole(&next);
+                    next.set_halign(gtk::Align::End);
+                    next.set_margin_end(20);
+                    g.add(&asn);
+                    rows.append(&g.root);
+                    rows.append(&next);
+                    return;
+                }
                 asn.add_suffix(&next);
             }
             g.add(&asn);

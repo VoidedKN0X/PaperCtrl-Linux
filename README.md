@@ -43,7 +43,7 @@ with the Paperless-ngx project.
 - **Live updates**: the Inbox, the Documents list and an open document check your server every 30
   seconds while they're on screen (a switch in Settings)
 - **Document viewer** for the searchable PDF and the original, drawn natively with poppler (pinch or
-  double-tap to zoom, page numbers, a grid of all pages), images and text; details with every custom
+  double-tap to zoom, page numbers, a grid of all pages), images and text (an SVG drawing or a JPEG XL picture opens in another app); details with every custom
   field type; the OCR text with find; notes; history; share links with an expiry; save to Downloads,
   share or open with another app, open in the browser, more like this, reprocess, permissions, delete
 - **Versions** of a document's file: look at an older one, label or delete one, upload a new one; and

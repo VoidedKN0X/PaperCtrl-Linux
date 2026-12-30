@@ -43,6 +43,9 @@ pub fn viewer(win: &Window, file: &LocalFile) -> gtk::Widget {
         move || open_with(&w, &f)
     };
     if file.mime.starts_with("image/") {
+        if crate::picsize::file_jpeg_xl(&file.path) {
+            return widgets::empty_with_button("image-x-generic-symbolic", t("JPEG XL pictures can't be shown"), Some(t("Another app may be able to open it.")), t("Open with…"), open_elsewhere()).upcast();
+        }
         if crate::pdf::too_large(&file.path) {
             return widgets::empty_with_button("image-x-generic-symbolic", t("This picture is too large to show"), Some(t("Another app may be able to open it.")), t("Open with…"), open_elsewhere()).upcast();
         }
@@ -70,7 +73,7 @@ fn image_viewer(win: &Window, file: &LocalFile) -> gtk::Widget {
     // and HEIC for a drawing, an empty one.
     let by_gtk = |file: &LocalFile| {
         let pic = gtk::Picture::for_filename(&file.path);
-        pic.paintable().map(|p| (p.type_().name() != "GtkSvg" || file.mime == "image/svg+xml").then(|| zoomable(&pic)))
+        pic.paintable().map(|p| (p.type_().name() != "GtkSvg").then(|| zoomable(&pic)))
     };
     if file.mime != "image/jpeg" {
         match by_gtk(file) {

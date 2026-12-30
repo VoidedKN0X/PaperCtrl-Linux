@@ -325,7 +325,11 @@ pub fn quick_edit(win: &Window, doc: Document, md: Rc<Metadata>, on_saved: impl 
     let s1 = save.clone();
     buttons.append(&widgets::secondary(t("Save"), None, move |_| s1(false)));
     let s2 = save.clone();
-    buttons.append(&widgets::cta(t("Save and mark done"), None, move |_| s2(true)));
+    let done = widgets::cta(t("Save and mark done"), None, move |_| s2(true));
+    if widgets::large() {
+        widgets::words_whole(&done);
+    }
+    buttons.append(&done);
     body.append(&buttons);
     let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&widgets::scroll_clamp(&body)).build();
     let tv = adw::ToolbarView::new();
@@ -374,6 +378,10 @@ fn suggestion_chips(s: &Suggestions, md: &Metadata, e: &details::DocEdit, pick: 
     let mut chip = |label: String, f: Box<dyn Fn(&mut details::DocEdit)>| {
         any = true;
         let b = gtk::Button::builder().label(label).css_classes(["chip-button"]).build();
+        // (A long name: the sheet got wider than the screen, with "Save" out of sight.)
+        if let Some(l) = b.child().and_downcast::<gtk::Label>() {
+            l.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        }
         let f = Rc::new(f);
         let pick = pick.clone();
         b.connect_clicked(move |_| {

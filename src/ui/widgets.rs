@@ -315,7 +315,7 @@ pub fn choose<T: Clone + PartialEq + 'static>(win: &Window, title: &str, body: O
     body_box.append(&list);
     let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).max_content_height(560).child(&body_box).build();
     let tv = adw::ToolbarView::new();
-    tv.add_top_bar(&adw::HeaderBar::new());
+    tv.add_top_bar(&sheet_bar(title));
     tv.set_content(Some(&sc));
     d.set_child(Some(&tv));
     d.present(Some(win.widget()));
@@ -397,6 +397,7 @@ pub fn empty(icon: &str, title: &str, body: Option<&str>) -> adw::StatusPage {
 pub fn empty_with_button(icon: &str, title: &str, body: Option<&str>, button: &str, on: impl Fn() + 'static) -> adw::StatusPage {
     let s = empty(icon, title, body);
     let b = gtk::Button::builder().label(button).halign(gtk::Align::Center).css_classes(["pill", "suggested-action"]).build();
+    words_whole(&b);
     b.connect_clicked(move |_| {
         // Somebody asked for it: a sign-in that was refused goes out once more.
         crate::refused::start_anew();
@@ -458,6 +459,52 @@ pub fn cta(label: &str, icon: Option<&str>, on: impl Fn(&gtk::Button) + 'static)
     set_content(&b, label, icon);
     b.connect_clicked(on);
     b
+}
+
+/// Whether the text is so large that two things beside each other don't fit any more.
+pub fn large() -> bool {
+    gtk::Settings::default().is_some_and(|s| s.gtk_xft_dpi() as f64 > 1.35 * 98304.0)
+}
+
+/// The name of the field for a document's number on paper; the whole of it doesn't fit in large text.
+pub fn asn_title() -> &'static str {
+    if large() { t("ASN") } else { t("Archive serial number (ASN)") }
+}
+
+/// The words of a button of its own, on more than one line when they are too long for the screen.
+pub fn words_whole(b: &gtk::Button) {
+    if let Some(l) = b.child().and_downcast::<gtk::Label>() {
+        l.set_ellipsize(gtk::pango::EllipsizeMode::None);
+        l.set_wrap(true);
+        l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        l.set_justify(gtk::Justification::Center);
+    }
+}
+
+/// The top bar of a sheet. In large text its title may take two lines, where one was cut off.
+pub fn sheet_bar(title: &str) -> adw::HeaderBar {
+    let h = adw::HeaderBar::new();
+    if large() {
+        let l = gtk::Label::builder().label(title).css_classes(["title"]).justify(gtk::Justification::Center).build();
+        l.set_wrap(true);
+        l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        l.set_lines(2);
+        l.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        h.set_title_widget(Some(&l));
+    }
+    h
+}
+
+/// A button with words in the top bar; under it in large text, where it left no room for the title.
+pub fn words_in_bar(header: &adw::HeaderBar, under: &gtk::Box, b: &gtk::Button) {
+    if large() {
+        words_whole(b);
+        b.set_halign(gtk::Align::Start);
+        b.set_margin_start(8);
+        under.prepend(b);
+    } else {
+        header.pack_end(b);
+    }
 }
 
 /// A header button with an icon and a tooltip.
@@ -617,7 +664,7 @@ impl PickOption {
 /// list starts with `none_label` ("Automatic (let Paperless decide)" when None).
 pub fn picker(win: &Window, title: &str, options: Vec<PickOption>, selected: Vec<i64>, multi: bool, none_label: Option<&str>, on_done: impl Fn(Vec<i64>) + 'static) {
     let d = adw::Dialog::builder().title(title).content_width(440).content_height(620).build();
-    let header = adw::HeaderBar::new();
+    let header = sheet_bar(title);
     let on_done = Rc::new(on_done);
     let chosen = Rc::new(RefCell::new(selected.clone()));
     if multi {
@@ -845,14 +892,25 @@ pub fn buffer_text(tv: &gtk::TextView) -> String {
 /// A dialog with a body and a confirm button that's only sensitive when `valid` says so.
 pub fn form_dialog(win: &Window, title: &str, body: &gtk::Widget, confirm: &str, on: impl Fn(&adw::Dialog) + 'static) -> adw::Dialog {
     let d = adw::Dialog::builder().title(title).content_width(440).content_height(560).build();
-    let header = adw::HeaderBar::new();
+    let header = sheet_bar(title);
     let ok = gtk::Button::builder().label(confirm).css_classes(["suggested-action"]).build();
-    header.pack_end(&ok);
+    if !large() {
+        header.pack_end(&ok);
+    }
     let d2 = d.clone();
     ok.connect_clicked(move |_| on(&d2));
     let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(body).build();
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&header);
+    // (Beside a button with words there was no room for the title in large text.)
+    if large() {
+        words_whole(&ok);
+        ok.add_css_class("pill");
+        for side in [gtk::Widget::set_margin_start, gtk::Widget::set_margin_end, gtk::Widget::set_margin_top, gtk::Widget::set_margin_bottom] {
+            side(ok.upcast_ref(), 12);
+        }
+        tv.add_bottom_bar(&ok);
+    }
     tv.set_content(Some(&sc));
     d.set_child(Some(&tv));
     crate::ui::says::says(&d);

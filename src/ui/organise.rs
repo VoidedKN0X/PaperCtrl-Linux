@@ -691,7 +691,7 @@ fn trash(win: &Window) {
     let restore = widgets::icon_button("edit-undo-symbolic", t("Restore"), |_| {});
     let empty = gtk::Button::builder().label(t("Empty trash")).css_classes(["flat", "error-text"]).build();
     header.pack_end(&restore);
-    header.pack_end(&empty);
+    widgets::words_in_bar(&header, &root, &empty);
     let docs: Rc<RefCell<Vec<crate::api::models::Document>>> = Rc::new(RefCell::new(vec![]));
     let selected: Rc<RefCell<Vec<i64>>> = Rc::new(RefCell::new(vec![]));
     let draw: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::new(RefCell::new(None));
@@ -804,9 +804,11 @@ fn failed_imports(win: &Window) {
     stack.add_named(&widgets::loading(), Some("loading"));
     stack.add_named(&widgets::scroll(&col), Some("list"));
     stack.add_named(&widgets::empty("dialog-error-symbolic", t("No failed imports"), Some(t("Every file Paperless was given has been added, or the failures were already dismissed."))), Some("empty"));
-    let (page, header) = widgets::page(t("Failed imports"), &stack);
+    let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    root.append(&stack);
+    let (page, header) = widgets::page(t("Failed imports"), &root);
     let all = gtk::Button::builder().label(t("Dismiss all")).css_classes(["flat"]).visible(false).build();
-    header.pack_end(&all);
+    widgets::words_in_bar(&header, &root, &all);
     let items: Rc<RefCell<Vec<crate::api::models::FailedImport>>> = Rc::new(RefCell::new(vec![]));
     let draw: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::new(RefCell::new(None));
     let dismiss: Rc<dyn Fn(Vec<i64>)> = {

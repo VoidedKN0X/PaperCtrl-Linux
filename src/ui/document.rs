@@ -1470,7 +1470,7 @@ fn sheet(win: &Window, title: &str) -> (adw::Dialog, gtk::Box) {
     body.set_margin_bottom(18);
     let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&body).build();
     let tv = adw::ToolbarView::new();
-    tv.add_top_bar(&adw::HeaderBar::new());
+    tv.add_top_bar(&widgets::sheet_bar(title));
     tv.set_content(Some(&sc));
     d.set_child(Some(&tv));
     crate::ui::says::says(&d);

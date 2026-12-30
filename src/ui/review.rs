@@ -63,7 +63,7 @@ pub fn open(win: &Window) {
         let w = win.clone();
         stack.add_named(&widgets::empty_with_button("paper-scan-symbolic", t("No pages yet"), Some(t("Scan a page with the camera to start a document.")), t("Scan document"), move || crate::ui::scanner::open(&w, None)), Some("empty"));
     }
-    let bottom = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    let bottom = gtk::Box::new(if widgets::large() { gtk::Orientation::Vertical } else { gtk::Orientation::Horizontal }, 12);
     bottom.set_margin_start(20);
     bottom.set_margin_end(20);
     bottom.set_margin_top(12);
@@ -242,7 +242,7 @@ pub fn upload_sheet(win: &Window) {
     }
     let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&body).build();
     let tv = adw::ToolbarView::new();
-    tv.add_top_bar(&adw::HeaderBar::new());
+    tv.add_top_bar(&widgets::sheet_bar(t("Upload this document")));
     tv.set_content(Some(&sc));
     d.set_child(Some(&tv));
     crate::ui::says::says(&d);
