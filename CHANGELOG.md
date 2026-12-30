@@ -4,6 +4,20 @@ What changed in each release of PaperCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.PaperCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.32 (2026-12-30)
+
+**Turning the app lock off:** a sign-in that was saved at that very moment could be saved in the locked form and be lost, so the app asked to sign in again. What is saved while the lock goes off now stays readable, and if the lock stays on after all, everything is locked up again. (Seen in JellyCtrl on a PC with the phone's system; PaperCtrl worked the same way, but it wasn't seen there.)
+
+**Pictures among the documents** open beside the window: a large one no longer keeps the app from answering while it is read.
+
+**Very large text:** the lines of the menus go on in the next line, the hints in empty fields get smaller letters instead of being cut off, and of tabs and filters the chosen one is always in view.
+
+**Screen readers:** the fields for searching, signing in and editing are read out with their name.
+
+**German dates** are written with their dot ("29. Dez. 2026").
+
+Tested on a PC with the phone's system and a made-up server: 32 pages, menus and sheets, light and dark, in normal and in very large text, in English, German and French, upright and on its side; a sign-in saved while the app lock was being turned off, and with the lock staying on; the keyring shut, refused, and opened later, with and without a PIN, and with the newer keyring service oo7, new and moved over; the PIN page with a keyboard and by touch, "Forgot PIN?" refused and agreed to; 400 starts, half of them locked. On a Fairphone 6, with the same made-up server: the update from 1.0.31 with a PIN, a wrong and the right PIN, "Forgot PIN?" refused, five starts while locked. Not tried: a real Paperless server, the camera, the phone's own password prompt and fingerprint reader.
+
 ## v1.0.31 (2026-12-30)
 
 **Fixed: uploads that came back without their name.** If you added a scan or a document before PaperCtrl could read its upload queue and then closed the app, the file came back as "Its details were lost", without its name, and wasn't sent. It keeps its name and details now and is uploaded as soon as the queue can be read.
