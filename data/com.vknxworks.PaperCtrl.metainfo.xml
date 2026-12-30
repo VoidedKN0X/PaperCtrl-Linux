@@ -91,6 +91,13 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.31" date="2026-12-30">
+      <description>
+        <p>If you added a scan or a document before PaperCtrl could read its upload queue and then closed the app, the file came back as "Its details were lost", without its name, and wasn't sent. It keeps its name and details now and is uploaded as soon as the queue can be read.</p>
+        <p>After a late password PaperCtrl kept offering "Start empty", although your scanned pages and your upload queue were fine. It opens them by itself now. The lock page says "Waiting for the keyring" and PaperCtrl opens as soon as the password is given; before, you had to type your PIN again.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/PaperCtrl-Linux/releases/tag/v1.0.31</url>
+    </release>
     <release version="1.0.30" date="2026-12-30">
       <description>
         <p>With long names of tags or correspondents among the suggestions, "Save" in the Edit sheet was out of reach, also at normal text size. In very large text "Empty trash", "Dismiss all" and the button that closes the upload sheet of a scan were too: words that don't fit beside a title stand under it now, and "Add pages" and "Upload" under each other. Titles of sheets, such as "Upload this document", and "Save and mark done" are no longer cut off.</p>

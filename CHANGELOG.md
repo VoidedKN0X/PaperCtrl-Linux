@@ -4,6 +4,16 @@ What changed in each release of PaperCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.PaperCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.31 (2026-12-30)
+
+**Fixed: uploads that came back without their name.** If you added a scan or a document before PaperCtrl could read its upload queue and then closed the app, the file came back as "Its details were lost", without its name, and wasn't sent. It keeps its name and details now and is uploaded as soon as the queue can be read.
+
+**Fixed: a keyring that answers late.** After a late password PaperCtrl kept offering "Start empty", although your scanned pages and your upload queue were fine. It opens them by itself now. The lock page says "Waiting for the keyring" and PaperCtrl opens as soon as the password is given; before, you had to type your PIN again.
+
+**Very large text:** the names of the tabs, headings and the details of documents go on in the next line instead of ending in "…".
+
+Tested on a Fairphone 6: updating over 1.0.30 with an app PIN, a wrong and a right PIN, five starts from the lock page, and the lock page in large text. The rest was seen in the same system on a PC, with a made-up Paperless server; the start was repeated 200 times there. Turning the phone itself and a finger on the screen were not tried.
+
 ## v1.0.30 (2026-12-30)
 
 **Fixed: buttons that were off the screen.** With long names of tags or correspondents among the suggestions, "Save" in the Edit sheet was out of reach, also at normal text size. In very large text "Empty trash", "Dismiss all" and the button that closes the upload sheet of a scan were too: words that don't fit beside a title stand under it now, and "Add pages" and "Upload" under each other. Titles of sheets, such as "Upload this document", and "Save and mark done" are no longer cut off.
