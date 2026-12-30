@@ -118,9 +118,13 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
 /// Shown instead of the scan and upload buttons while the encrypted queue or scanned pages can't be
 /// opened. Nothing is deleted: "Try again" asks for the key once more, "Start empty" sets them aside.
 fn unreadable_notice(win: &Window, col: &gtk::Box, q: bool, s: bool) {
-    col.append(&gtk::Label::builder().label(t("Can't open what's waiting on this phone")).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).css_classes(["title-3"]).build());
+    // The keyring only doesn't answer: nothing is known about them, so there is no "Start empty".
+    let silent = queue::silent() || session::silent();
+    col.append(&gtk::Label::builder().label(if silent { t("Waiting for the keyring") } else { t("Can't open what's waiting on this phone") }).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).css_classes(["title-3"]).build());
     col.append(&widgets::text(
-        if q && s {
+        if silent {
+            t("This phone's keyring isn't answering, and it keeps the key to your scanned pages and your upload queue. Nothing is lost: PaperCtrl goes on by itself when the keyring answers.")
+        } else if q && s {
             t("Your scanned pages and your upload queue are stored encrypted on this phone, and the key that opens them isn't available right now. Nothing has been deleted, and nothing new can be scanned or queued until this is sorted out. Everything on your Paperless server is untouched.")
         } else if q {
             t("Your upload queue is stored encrypted on this phone, and it can't be opened right now. Nothing has been deleted, and nothing new can be queued until this is sorted out. Everything on your Paperless server is untouched.")
@@ -130,9 +134,13 @@ fn unreadable_notice(win: &Window, col: &gtk::Box, q: bool, s: bool) {
         &["dim-label"],
     ));
     col.append(&widgets::cta(t("Try again"), None, |_| {
+        crate::data::guard::ask_again();
         queue::reload();
         session::reload();
     }));
+    if silent {
+        return;
+    }
     let w = win.clone();
     col.append(&widgets::secondary(t("Start empty"), None, move |_| {
         widgets::confirm(&w, t("Start empty?"), Some(t("What can't be opened is set aside in PaperCtrl's private storage (it isn't deleted, but PaperCtrl can't show or upload it any more) and you start with nothing waiting. Scan or share those documents again afterwards. If Try again might still work, for example after restarting the phone, do that first.")), t("Start empty"), true, || {

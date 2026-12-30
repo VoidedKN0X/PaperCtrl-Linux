@@ -87,11 +87,13 @@ struct State {
     items: Vec<Item>,
     loaded: bool,
     unreadable: bool,
+    /// [unreadable] only because the keyring didn't answer.
+    silent: bool,
     running: std::collections::HashMap<String, std::sync::Arc<tokio::sync::Notify>>,
     waiting_unlock: HashSet<String>,
 }
 
-static STATE: std::sync::LazyLock<Mutex<State>> = std::sync::LazyLock::new(|| Mutex::new(State { items: vec![], loaded: false, unreadable: false, running: Default::default(), waiting_unlock: HashSet::new() }));
+static STATE: std::sync::LazyLock<Mutex<State>> = std::sync::LazyLock::new(|| Mutex::new(State { items: vec![], loaded: false, unreadable: false, silent: false, running: Default::default(), waiting_unlock: HashSet::new() }));
 
 /// Waiting files up to this size are encrypted; larger ones would have to be held in memory twice.
 const MAX_SEALED_PAYLOAD: u64 = 16 * 1024 * 1024;
@@ -135,6 +137,10 @@ pub fn get(id: &str) -> Option<Item> {
 pub fn loaded() -> bool {
     STATE.lock().map(|s| s.loaded).unwrap_or(false)
 }
+/// [unreadable] only because the keyring doesn't answer.
+pub fn silent() -> bool {
+    STATE.lock().map(|s| s.unreadable && s.silent).unwrap_or(false)
+}
 pub fn unreadable() -> bool {
     STATE.lock().map(|s| s.unreadable).unwrap_or(false)
 }
@@ -168,9 +174,9 @@ fn changed() {
 
 // ---------------------------------------------------------------- storage
 
-fn write_index(list: &[Item]) {
+fn write_index(key: Option<&[u8; 32]>, list: &[Item]) {
     if let Ok(j) = serde_json::to_vec(list) {
-        crate::saved::tell(sealed::write(sealed::key(true).as_ref(), &index(), &j));
+        crate::saved::tell(sealed::write(key, &index(), &j));
     }
 }
 
@@ -233,7 +239,7 @@ fn rescued(key: Option<&[u8; 32]>, known: &[Item], server: Option<String>) -> Ve
         let id = e.file_name().to_string_lossy().into_owned();
         let file = payload(&id);
         // (One that can't be read now stays where it is, and comes back when it can.)
-        if known.iter().any(|i| i.id == id) || !file.is_file() || std::fs::File::open(&file).is_err() {
+        if known.iter().any(|i| i.id == id) || !file.is_file() || std::fs::File::open(&file).is_err() || beside_of(&id).is_some() {
             continue;
         }
         let start = if sealed::is_sealed_file(&file) { sealed::read(key, &file).unwrap_or_default() } else { first_bytes(&file) };
@@ -290,6 +296,11 @@ fn seal_payload(key: &[u8; 32], id: &str) {
 }
 
 fn mutate(f: impl FnOnce(&mut Vec<Item>)) {
+    if unreadable() || !loaded() {
+        return;
+    }
+    // (Asked for before the list is held: nobody waits for it behind the keyring's question.)
+    let key = sealed::key(true);
     {
         let Ok(mut s) = STATE.lock() else { return };
         // Nothing is changed or written while the saved queue can't be opened.
@@ -297,7 +308,7 @@ fn mutate(f: impl FnOnce(&mut Vec<Item>)) {
             return;
         }
         f(&mut s.items);
-        write_index(&s.items);
+        write_index(key.as_ref(), &s.items);
     }
     changed();
 }
@@ -318,15 +329,21 @@ fn update(id: &str, f: impl FnOnce(&mut Item)) -> Option<Item> {
 /// week and folders no longer listed are removed, anything that was mid-upload starts over, and every
 /// unfinished item is scheduled. A sealed queue that can't be opened is left exactly as it is.
 fn load() {
-    let key = sealed::key(true);
+    let found = crate::data::keys::find(crate::data::keys::DATA, true);
+    let silent = sealed::silent(&found);
+    let key = found.ok().flatten();
     let saved = read_index(key.as_ref(), crate::data::keys::made_now(crate::data::keys::DATA));
     let Some(saved) = saved else {
         if let Ok(mut s) = STATE.lock() {
             s.items.clear();
             s.unreadable = true;
+            s.silent = silent;
             s.loaded = true;
         }
         changed();
+        if silent {
+            again();
+        }
         return;
     };
     let n = now();
@@ -349,7 +366,7 @@ fn load() {
         .collect();
     // (Also when nothing came back of a damaged list: the next start reads a good one.)
     if fixed != saved || (fixed.is_empty() && !intact::complete(&index())) || (key.is_some() && index().exists() && !sealed::is_sealed_file(&index())) {
-        write_index(&fixed);
+        write_index(key.as_ref(), &fixed);
     }
     tidy(&saved, &fixed);
     if let Some(k) = &key {
@@ -367,6 +384,34 @@ fn load() {
     for id in active {
         schedule(id, 0);
     }
+    take_in();
+}
+
+/// The keyring didn't answer: the queue is read as soon as it does (its password question isn't shown again for that,
+/// see guard.rs).
+fn again() {
+    static AGAIN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if AGAIN.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    crate::rt::rt().spawn_blocking(|| {
+        let mut wait = 3;
+        while silent() {
+            std::thread::sleep(std::time::Duration::from_secs(wait));
+            load_again();
+            wait = (wait * 2).min(30);
+        }
+        AGAIN.store(false, std::sync::atomic::Ordering::SeqCst);
+    });
+}
+
+/// Reads the queue once more when it couldn't be opened; one at a time.
+fn load_again() {
+    static ONE: Mutex<()> = Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    if unreadable() {
+        load();
+    }
 }
 
 /// Reads the queue in the background when the app starts. Leftover staging folders belong to shares
@@ -376,13 +421,9 @@ pub fn start() {
     crate::rt::rt().spawn_blocking(load);
 }
 
-/// "Try again" on the unreadable-queue notice.
+/// "Try again" on the unreadable-queue notice, and when the keyring answers again.
 pub fn reload() {
-    crate::rt::rt().spawn_blocking(|| {
-        if unreadable() {
-            load();
-        }
-    });
+    crate::rt::rt().spawn_blocking(load_again);
 }
 
 /// "Start empty": moves the queue that can't be opened aside (kept, not deleted).
@@ -391,13 +432,21 @@ pub fn set_aside() -> bool {
     if !s.unreadable {
         return true;
     }
+    if s.silent {
+        return false;
+    }
     let aside = crate::data::prefs::data_dir().join(format!("upload-queue.unreadable-{}", now()));
-    if std::fs::rename(dir(), aside).is_ok() {
+    if std::fs::rename(dir(), &aside).is_ok() {
         let _ = std::fs::create_dir_all(dir());
+        // (What was added since belongs to the new list.)
+        for e in std::fs::read_dir(&aside).into_iter().flatten().flatten().filter(|e| e.path().join("item.json").is_file()) {
+            let _ = std::fs::rename(e.path(), dir().join(e.file_name()));
+        }
         s.items.clear();
         s.unreadable = false;
         drop(s);
         changed();
+        take_in();
         true
     } else {
         false
@@ -406,7 +455,7 @@ pub fn set_aside() -> bool {
 
 /// Moves `file` into the queue and starts uploading it as soon as the server can be reached.
 pub fn enqueue(server_id: &str, file: &std::path::Path, file_name: &str, mime: &str, meta: UploadMeta) -> anyhow::Result<Item> {
-    if unreadable() {
+    if unreadable() && !silent() {
         anyhow::bail!(crate::i18n::t("the upload queue can't be opened"));
     }
     let id = uuid::Uuid::new_v4().to_string();
@@ -421,7 +470,8 @@ pub fn enqueue(server_id: &str, file: &std::path::Path, file_name: &str, mime: &
         let _ = std::fs::remove_file(file);
     }
     let size = target.metadata().map(|m| m.len() as i64).unwrap_or(0);
-    if let Some(k) = sealed::key(true) {
+    let read = loaded() && !unreadable();
+    if let Some(k) = read.then(|| sealed::key(true)).flatten() {
         seal_payload(&k, &id);
     }
     let item = Item {
@@ -444,10 +494,70 @@ pub fn enqueue(server_id: &str, file: &std::path::Path, file_name: &str, mime: &
         created_at: now(),
         updated_at: now(),
     };
+    if !read {
+        // The list can't be added to yet (the keyring's question can be up for minutes): it waits beside its file, also
+        // when PaperCtrl is closed before that.
+        if let Err(e) = serde_json::to_vec(&item).map_err(anyhow::Error::from).and_then(|j| Ok(sealed::write_atomic(&beside(&id), &j)?)) {
+            // (Back to where it was, to try again.)
+            let _ = std::fs::rename(&target, file).or_else(|_| std::fs::copy(&target, file).map(|_| ()));
+            let _ = std::fs::remove_dir_all(target.parent().expect("parent"));
+            return Err(e);
+        }
+        take_in();
+        return Ok(item);
+    }
     let it = item.clone();
     mutate(move |l| l.push(it));
     schedule(id, 0);
     Ok(item)
+}
+
+/// What [enqueue] knows of a file, as long as the list can't be added to.
+fn beside(id: &str) -> PathBuf {
+    dir().join(id).join("item.json")
+}
+
+/// Puts what [enqueue] left beside its files in the list, once that has been read.
+fn take_in() {
+    static ONE: Mutex<()> = Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    if !loaded() || unreadable() {
+        return;
+    }
+    let mut new: Vec<Item> = std::fs::read_dir(dir()).into_iter().flatten().flatten().filter_map(|e| beside_of(&e.file_name().to_string_lossy())).collect();
+    if new.is_empty() {
+        return;
+    }
+    new.sort_by_key(|i| i.created_at);
+    let key = sealed::key(true);
+    for i in &new {
+        if let Some(k) = &key {
+            seal_payload(k, &i.id);
+        }
+    }
+    let list = new.clone();
+    mutate(move |l| {
+        for i in list {
+            if !l.iter().any(|x| x.id == i.id) {
+                l.push(i);
+            }
+        }
+    });
+    // (Only when the list with them is on the disk.)
+    let saved = read_index(key.as_ref(), false).unwrap_or_default();
+    for i in new {
+        if saved.iter().any(|x| x.id == i.id) {
+            let _ = std::fs::remove_file(beside(&i.id));
+        }
+        if get(&i.id).is_some_and(|i| i.status == Status::Waiting) {
+            schedule(i.id, 0);
+        }
+    }
+}
+
+fn beside_of(id: &str) -> Option<Item> {
+    let i: Item = serde_json::from_slice(&std::fs::read(beside(id)).ok()?).ok()?;
+    (i.id == id && payload(id).is_file()).then_some(i)
 }
 
 pub fn update_meta(id: &str, meta: UploadMeta) {
@@ -854,6 +964,52 @@ mod tests {
         assert!(read_index(None, false).is_none());
         let _ = std::fs::remove_dir_all(&d);
         assert_eq!(read_index(None, false), Some(vec![]));
+    }
+
+    /// Queued before the list was read, and PaperCtrl was closed before it could be: in the list under its own name.
+    #[test]
+    fn what_was_queued_before_the_list_was_read_is_in_it() {
+        let _one = FOLDER.lock().unwrap_or_else(|e| e.into_inner());
+        let d = dir();
+        assert!(d.starts_with(std::env::temp_dir()), "only in a test folder");
+        let _ = std::fs::remove_dir_all(&d);
+        // (The test with a damaged list leaves its file marked as one that is never written over.)
+        std::fs::create_dir_all(d.join("old")).unwrap();
+        intact::forget(&d);
+        std::fs::write(payload("old"), b"%PDF-1.4").unwrap();
+        let old = r#"[{"id":"old","serverId":"s","fileName":"x.pdf","mimeType":"application/pdf","sizeBytes":8,"status":"FAILED","createdAt":1,"updatedAt":1}]"#;
+        std::fs::write(index(), old).unwrap();
+        let shared = std::env::temp_dir().join(format!("paperctrl-shared-{}", std::process::id()));
+        std::fs::write(&shared, b"%PDF-1.4 new").unwrap();
+        STATE.lock().unwrap().loaded = false;
+        let new = enqueue("s", &shared, "Bill.pdf", "application/pdf", UploadMeta { title: Some("Bill".into()), ..Default::default() }).unwrap();
+        assert!(!shared.exists() && items().is_empty() && std::fs::read_to_string(index()).unwrap() == old);
+        // The next start: it isn't one whose details were lost.
+        let list = read_index(None, false).unwrap();
+        assert!(rescued(None, &list, None).is_empty());
+        {
+            let mut s = STATE.lock().unwrap();
+            // (Not sent here.)
+            s.running.insert(new.id.clone(), Default::default());
+            (s.items, s.loaded) = (list, true);
+        }
+        take_in();
+        let saved = read_index(sealed::key(false).as_ref(), false).unwrap();
+        for l in [items(), saved] {
+            assert_eq!(l.iter().map(|i| i.file_name.as_str()).collect::<Vec<_>>(), ["x.pdf", "Bill.pdf"]);
+            assert!(l[1] == new && l[1].meta.title.as_deref() == Some("Bill"));
+        }
+        assert!(!beside(&new.id).exists() && payload(&new.id).exists());
+        // Removed: nothing brings it back.
+        remove(&new.id);
+        take_in();
+        assert_eq!(items().len(), 1);
+        {
+            let mut s = STATE.lock().unwrap();
+            s.running.clear();
+            (s.items, s.loaded) = (vec![], false);
+        }
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     /// An upload the server sent on to another address has failed: it keeps its document, and only a tap sends it again.

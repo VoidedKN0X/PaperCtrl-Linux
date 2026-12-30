@@ -59,6 +59,8 @@ impl ScanPage {
 struct State {
     pages: Vec<ScanPage>,
     unreadable: bool,
+    /// [unreadable] only because the keyring didn't answer.
+    silent: bool,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -94,30 +96,78 @@ fn rescued(known: &[ScanPage]) -> Vec<ScanPage> {
 
 fn with<T>(f: impl FnOnce(&mut State) -> T) -> T {
     let mut g = STATE.lock().expect("scan state");
-    let s = g.get_or_insert_with(|| {
-        let pages: Vec<ScanPage> = crate::intact::load(&index());
-        let mut pages: Vec<ScanPage> = pages.into_iter().filter(|p| photo(&p.id).exists()).collect();
-        // (Only then: a page removed just before PaperCtrl was stopped stays removed.)
-        if !crate::intact::complete(&index()) || !index().exists() {
-            pages.extend(rescued(&pages));
+    if g.is_none() {
+        // (Asked without holding the pages: nobody waits for them behind the keyring's question.)
+        drop(g);
+        let found = crate::data::keys::find(crate::data::keys::DATA, true);
+        g = STATE.lock().expect("scan state");
+        g.get_or_insert_with(|| read_all(found));
+    }
+    let s = g.as_mut().expect("just read");
+    let (out, silent) = (f(s), s.silent);
+    drop(g);
+    if silent {
+        again();
+    }
+    out
+}
+
+/// The keyring didn't answer: the pages are looked at again as soon as it does (its password question isn't shown
+/// again for that, see guard.rs).
+fn again() {
+    static AGAIN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if AGAIN.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(|| {
+        let mut wait = 3;
+        while silent() {
+            std::thread::sleep(std::time::Duration::from_secs(wait));
+            check();
+            wait = (wait * 2).min(30);
         }
-        // Can the sealed photos be opened? A key that opens one opens them all.
-        let key = sealed::key(true);
-        // (One that doesn't open while another does is a damaged photo, not another key.)
-        let mut shut = pages.iter().map(|p| photo(&p.id)).filter(|p| sealed::is_sealed_file(p)).peekable();
-        let unreadable = shut.peek().is_some() && !shut.any(|p| sealed::read(key.as_ref(), &p).is_ok());
-        if !unreadable {
-            if let (Some(k), Ok(rd)) = (key, std::fs::read_dir(dir())) {
-                for e in rd.flatten() {
-                    if e.file_name().to_string_lossy().ends_with(".jpg") && !sealed::is_sealed_file(&e.path()) {
-                        sealed::seal_in_place(&k, &e.path());
-                    }
+        AGAIN.store(false, std::sync::atomic::Ordering::SeqCst);
+    });
+}
+
+/// Asks for the key once more, when the pages couldn't be opened without it.
+fn check() {
+    if !STATE.lock().is_ok_and(|g| g.as_ref().is_some_and(|s| s.unreadable)) {
+        return;
+    }
+    let found = crate::data::keys::find(crate::data::keys::DATA, true);
+    if let Ok(mut g) = STATE.lock()
+        && g.as_ref().is_some_and(|s| s.unreadable)
+    {
+        *g = Some(read_all(found));
+    }
+    changed();
+}
+
+/// The scanned pages on the disk; [found] is what the keyring says about their key.
+fn read_all(found: Result<Option<[u8; 32]>, crate::data::keys::NoAnswer>) -> State {
+    let silent = sealed::silent(&found);
+    let key = found.ok().flatten();
+    let pages: Vec<ScanPage> = crate::intact::load(&index());
+    let mut pages: Vec<ScanPage> = pages.into_iter().filter(|p| photo(&p.id).exists()).collect();
+    // (Only then: a page removed just before PaperCtrl was stopped stays removed.)
+    if !crate::intact::complete(&index()) || !index().exists() {
+        pages.extend(rescued(&pages));
+    }
+    // Can the sealed photos be opened? A key that opens one opens them all.
+    // (One that doesn't open while another does is a damaged photo, not another key.)
+    let mut shut = pages.iter().map(|p| photo(&p.id)).filter(|p| sealed::is_sealed_file(p)).peekable();
+    let unreadable = shut.peek().is_some() && !shut.any(|p| sealed::read(key.as_ref(), &p).is_ok());
+    if !unreadable {
+        if let (Some(k), Ok(rd)) = (key, std::fs::read_dir(dir())) {
+            for e in rd.flatten() {
+                if e.file_name().to_string_lossy().ends_with(".jpg") && !sealed::is_sealed_file(&e.path()) {
+                    sealed::seal_in_place(&k, &e.path());
                 }
             }
         }
-        State { pages, unreadable }
-    });
-    f(s)
+    }
+    State { pages, unreadable, silent: unreadable && silent }
 }
 
 pub fn pages() -> Vec<ScanPage> {
@@ -125,6 +175,11 @@ pub fn pages() -> Vec<ScanPage> {
 }
 pub fn unreadable() -> bool {
     with(|s| s.unreadable)
+}
+
+/// [unreadable] only because the keyring doesn't answer.
+pub fn silent() -> bool {
+    STATE.lock().is_ok_and(|g| g.as_ref().is_some_and(|s| s.silent))
 }
 
 thread_local! {
@@ -310,13 +365,9 @@ pub fn write_pdf(target: &Path, q: crate::data::prefs::PdfQuality) -> anyhow::Re
     })
 }
 
-/// "Try again": checks once more whether the sealed photos can be opened.
+/// "Try again", and when the keyring answers again: checks once more whether the sealed photos can be opened.
 pub fn reload() {
-    if let Ok(mut g) = STATE.lock() {
-        *g = None;
-    }
-    let _ = unreadable();
-    changed();
+    crate::rt::rt().spawn_blocking(check);
 }
 
 /// "Start empty": moves the pages that can't be opened aside (kept, not deleted).
@@ -324,12 +375,15 @@ pub fn set_aside() -> bool {
     if !unreadable() {
         return true;
     }
+    if silent() {
+        return false;
+    }
     let aside = crate::data::prefs::data_dir().join(format!("scan-session.unreadable-{}", crate::fmt::now_ms()));
     let ok = std::fs::rename(dir(), aside).is_ok();
     if ok {
         let _ = std::fs::create_dir_all(dir());
         if let Ok(mut g) = STATE.lock() {
-            *g = Some(State { pages: vec![], unreadable: false });
+            *g = Some(State { pages: vec![], unreadable: false, silent: false });
         }
         changed();
     }

@@ -343,6 +343,9 @@ impl Window {
             }
             w.0.asking.set(false);
             w.0.waiting.set(false);
+            // (Read at the start, when it didn't answer.)
+            crate::data::queue::reload();
+            crate::scan::session::reload();
             w.rebuild();
             // (Locked meanwhile: the unlock does the rest. Silent again: that page is back.)
             if w.ready() {

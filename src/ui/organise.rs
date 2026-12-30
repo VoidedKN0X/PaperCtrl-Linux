@@ -118,7 +118,14 @@ fn stats_view(s: &Statistics) -> gtk::Box {
     for (v, l) in [(s.tag_count, t("Tags")), (s.correspondent_count, t("People")), (s.document_type_count, t("Types")), (s.storage_path_count, t("Paths"))] {
         let c = gtk::Box::new(gtk::Orientation::Vertical, 2);
         c.append(&gtk::Label::builder().label(crate::fmt::grouped(v)).css_classes(["stat-value"]).build());
-        c.append(&gtk::Label::builder().label(l.to_uppercase()).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["ctrl-label", "tiny"]).build());
+        let name = gtk::Label::builder().label(l.to_uppercase()).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["ctrl-label", "tiny"]).build();
+        // (Four of them beside each other: smaller letters when a word is too long for that.)
+        crate::ui::fit::when_sized(&name, |l, width| {
+            l.set_ellipsize(gtk::pango::EllipsizeMode::None);
+            widgets::word_fits(l, (width.min(720) - 2 * 20 - 2 * 16) / 4 - 4);
+            l.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        });
+        c.append(&name);
         cells.append(&c);
     }
     card.append(&cells);

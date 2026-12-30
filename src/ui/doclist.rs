@@ -496,7 +496,7 @@ pub fn row(doc: &Document, md: &Metadata, selected: bool, selecting: bool) -> gt
     r.append(&th);
     let col = gtk::Box::new(gtk::Orientation::Vertical, 3);
     col.set_hexpand(true);
-    col.append(&gtk::Label::builder().label(meta_line(doc, true)).xalign(0.0).css_classes(["status-text", "dim-label"]).ellipsize(gtk::pango::EllipsizeMode::End).build());
+    col.append(&gtk::Label::builder().label(meta_line(doc, true)).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).css_classes(["status-text", "dim-label"]).ellipsize(gtk::pango::EllipsizeMode::End).build());
     col.append(&gtk::Label::builder().label(title_of(doc)).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["doc-title"]).build());
     let meta: Vec<String> = [md.correspondent(doc.correspondent).map(|o| o.name.clone()), md.document_type(doc.document_type).map(|o| o.name.clone())].into_iter().flatten().collect();
     if !meta.is_empty() {
@@ -546,9 +546,9 @@ pub fn card(doc: &Document, md: &Metadata, selected: bool, selecting: bool) -> g
     col.set_margin_end(12);
     col.set_margin_top(10);
     col.set_margin_bottom(12);
-    col.append(&gtk::Label::builder().label(meta_line(doc, false)).xalign(0.0).css_classes(["status-text", "dim-label"]).ellipsize(gtk::pango::EllipsizeMode::End).build());
+    col.append(&gtk::Label::builder().label(meta_line(doc, false)).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).css_classes(["status-text", "dim-label"]).ellipsize(gtk::pango::EllipsizeMode::End).build());
     col.append(&gtk::Label::builder().label(if doc.title.trim().is_empty() { format!("#{}", doc.id) } else { doc.title.clone() }).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["heading"]).build());
-    col.append(&gtk::Label::builder().label(md.correspondent(doc.correspondent).map(|o| o.name.clone()).unwrap_or_default()).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["caption", "dim-label"]).build());
+    col.append(&gtk::Label::builder().label(md.correspondent(doc.correspondent).map(|o| o.name.clone()).unwrap_or_default()).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["caption", "dim-label"]).build());
     if let Some(tr) = tag_row(&doc.tags, md, 2) {
         col.append(&tr);
     }

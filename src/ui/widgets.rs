@@ -51,6 +51,37 @@ pub fn back_bar() -> (adw::HeaderBar, gtk::Label) {
     (hb, tl)
 }
 
+/// Smaller letters when the widest word of `l` is wider than `room`.
+pub fn word_fits(l: &gtk::Label, room: i32) {
+    l.set_attributes(None);
+    l.set_wrap_mode(gtk::pango::WrapMode::Word);
+    let mut scale = 1.0;
+    for _ in 0..3 {
+        let word = l.measure(gtk::Orientation::Horizontal, -1).0;
+        if word <= room || room <= 0 {
+            break;
+        }
+        scale = f64::max(scale * room as f64 / word as f64 * 0.98, 0.65);
+        let small = gtk::pango::AttrList::new();
+        small.insert(gtk::pango::AttrFloat::new_scale(scale));
+        l.set_attributes(Some(&small));
+    }
+    l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+}
+
+/// The name in the tab bar's pill: smaller letters when the bar, with the icons beside it, would be wider than the window.
+pub fn tab_fits(bar: &gtk::Box, name: &gtk::Label) {
+    let bar = bar.downgrade();
+    crate::ui::fit::when_sized(name, move |l, width| {
+        let Some(bar) = bar.upgrade() else { return };
+        l.set_attributes(None);
+        l.set_ellipsize(gtk::pango::EllipsizeMode::None);
+        let wide = |w: &gtk::Widget| w.measure(gtk::Orientation::Horizontal, -1).0;
+        word_fits(l, width - 16 - (wide(bar.upcast_ref()) - wide(l.upcast_ref())));
+        l.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    });
+}
+
 /// A title that needs more than two lines beside the bar's buttons gets a little smaller, and else ends in "…":
 /// the bar gives it the width two lines need, even when that runs off the screen.
 fn fit_title(hb: &adw::HeaderBar, tl: &gtk::Label) {
@@ -139,7 +170,7 @@ pub fn tab_title(win: &crate::ui::window::Window, text: &str) -> gtk::Label {
 
 /// Mono, upper-case section label in the muted colour.
 pub fn label(text: &str) -> gtk::Label {
-    gtk::Label::builder().label(text.to_uppercase()).xalign(0.0).css_classes(["ctrl-label"]).ellipsize(gtk::pango::EllipsizeMode::End).build()
+    gtk::Label::builder().label(text.to_uppercase()).xalign(0.0).css_classes(["ctrl-label"]).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(3).ellipsize(gtk::pango::EllipsizeMode::End).build()
 }
 
 // ---------------------------------------------------------------- groups and rows
@@ -587,11 +618,12 @@ pub fn hero(label_text: &str, trailing: Option<&str>) -> (gtk::Box, gtk::Label, 
     card.set_margin_end(20);
     card.set_margin_top(4);
     card.set_margin_bottom(14);
-    let top = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    // (Large text cut both when they stood side by side.)
+    let top = if large() { gtk::Box::new(gtk::Orientation::Vertical, 2) } else { gtk::Box::new(gtk::Orientation::Horizontal, 8) };
     let l = gtk::Label::builder().label(label_text.to_uppercase()).xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["hero-label"]).build();
     card.set_spacing(14);
     top.append(&l);
-    let tr = gtk::Label::builder().label(trailing.unwrap_or("").to_uppercase()).ellipsize(gtk::pango::EllipsizeMode::End).xalign(1.0).css_classes(["hero-label"]).build();
+    let tr = gtk::Label::builder().label(trailing.unwrap_or("").to_uppercase()).ellipsize(gtk::pango::EllipsizeMode::End).xalign(if large() { 0.0 } else { 1.0 }).css_classes(["hero-label"]).build();
     tr.set_visible(trailing.is_some());
     top.append(&tr);
     card.append(&top);
@@ -926,7 +958,26 @@ pub fn scroll_clamp(body: &impl IsA<gtk::Widget>) -> adw::Clamp {
 /// A button's label, with an icon in front when there is one.
 pub fn set_content(b: &gtk::Button, label: &str, icon: Option<&str>) {
     match icon {
-        Some(i) => b.set_child(Some(&adw::ButtonContent::builder().can_shrink(true).label(label).icon_name(i).build())),
+        Some(i) => {
+            let c = adw::ButtonContent::builder().can_shrink(true).label(label).icon_name(i).build();
+            if large() {
+                // (Large text: on a second line instead of cut.)
+                fn whole(w: &gtk::Widget) {
+                    if let Some(l) = w.downcast_ref::<gtk::Label>() {
+                        l.set_ellipsize(gtk::pango::EllipsizeMode::None);
+                        l.set_wrap(true);
+                        l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+                    }
+                    let mut next = w.first_child();
+                    while let Some(x) = next {
+                        whole(&x);
+                        next = x.next_sibling();
+                    }
+                }
+                whole(c.upcast_ref());
+            }
+            b.set_child(Some(&c));
+        }
         None => b.set_child(Some(&gtk::Label::builder().label(label).ellipsize(gtk::pango::EllipsizeMode::End).build())),
     }
 }

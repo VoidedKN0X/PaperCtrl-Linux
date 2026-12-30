@@ -49,6 +49,7 @@
 "Not everything could be deleted, so the app lock stays on. Try again.": "Es konnte nicht alles gelöscht werden, daher bleibt die App-Sperre an. Versuche es noch einmal.",
 "Something went wrong": "Etwas ist schiefgelaufen",
 "Paperless already had it: the first try had arrived.": "Paperless hatte es schon: Der erste Versuch war angekommen.",
+"This phone's keyring isn't answering, and it keeps the key to your scanned pages and your upload queue. Nothing is lost: PaperCtrl goes on by itself when the keyring answers.": "Der Schlüsselbund dieses Telefons antwortet nicht, und er verwahrt den Schlüssel zu deinen gescannten Seiten und deiner Upload-Warteschlange. Nichts ist verloren: PaperCtrl macht von selbst weiter, sobald der Schlüsselbund antwortet.",
 "Waiting for the keyring": "Warten auf den Schlüsselbund",
 "It isn't clear whether the app lock is on, because its file couldn't be read. This phone's keyring knows, and PaperCtrl goes on by itself as soon as it answers.": "Es ist unklar, ob die App-Sperre an ist, weil ihre Datei nicht gelesen werden konnte. Der Schlüsselbund dieses Telefons weiß es, und PaperCtrl macht von selbst weiter, sobald er antwortet.",
 "Unlocked, but this couldn't be saved. Is this phone's storage full?": "Entsperrt, aber das konnte nicht gespeichert werden. Ist der Speicher dieses Telefons voll?",

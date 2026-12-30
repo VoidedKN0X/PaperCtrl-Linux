@@ -33,6 +33,12 @@ pub fn key(create: bool) -> Option<[u8; 32]> {
     keys::get(keys::DATA, create)
 }
 
+/// What the keyring said says nothing about a sealed file: it didn't answer. (With a key that is gone, or doesn't
+/// fit, the file stays shut.)
+pub fn silent(key: &Result<Option<[u8; 32]>, keys::NoAnswer>) -> bool {
+    matches!(key, Err(keys::NoAnswer::Silent))
+}
+
 pub fn is_sealed(bytes: &[u8]) -> bool {
     bytes.starts_with(MAGIC)
 }
@@ -103,4 +109,21 @@ pub fn seal_in_place(key: &[u8; 32], path: &Path) -> bool {
     }
     let Some(s) = seal_checked(key, &plain) else { return false };
     write_atomic(path, &s).is_ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_silent_keyring_says_nothing_about_a_file() {
+        let k = [7u8; 32];
+        let file = seal(&k, b"[]");
+        let opens = |key: &Result<Option<[u8; 32]>, keys::NoAnswer>| key.as_ref().is_ok_and(|k| k.is_some_and(|k| open(&k, &file).is_ok()));
+        // No answer; none there; one that is no key; one that doesn't fit; the right one.
+        let cases = [(Err(keys::NoAnswer::Silent), true, false), (Ok(None), false, false), (Err(keys::NoAnswer::NotAKey), false, false), (Ok(Some([8; 32])), false, false), (Ok(Some(k)), false, true)];
+        for (key, waits, good) in cases {
+            assert_eq!((silent(&key), opens(&key)), (waits, good), "{key:?}");
+        }
+    }
 }
