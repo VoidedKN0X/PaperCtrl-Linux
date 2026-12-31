@@ -4,6 +4,16 @@ What changed in each release of PaperCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.PaperCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.35 (2026-12-31)
+
+**Fixed:** **The label camera stops when you leave.** While you scanned a serial number label (ASN), the camera went on behind another app and behind the app lock. Now it stops there, as it already did when scanning pages, and films again when you come back.
+
+**Numbers in custom fields.** A number typed wrong in a custom field, like 1.5 in a field for whole numbers, was saved as empty, so the old number was lost. This was so in every version from 1.0.0 to 1.0.34. Now such a text is marked in red, and nothing is saved until it's right. In an amount of money a comma is the decimal point as well. If you changed number fields in PaperCtrl, look at them once.
+
+After a window to save a file, the app could now and then close by itself; that is fixed. When you turn push off or change its address, the connection to your ntfy server closes at once.
+
+Tested on a PC with the phone's system and a made-up server: the label camera with a test picture instead of the camera, behind another app and behind the lock, and a label read after coming back; numbers typed key by key, emptied and mistyped, with what the server got read back; 400 starts with and without a PIN. The ntfy connection only in an automatic test. On a Fairphone 6: the update from 1.0.34 with a PIN, a wrong and the right PIN. Not tried: the phone's own camera with this version, and a real server.
+
 ## v1.0.34 (2026-12-31)
 
 **Fixed:** **The panel that chooses a date can be used with the phone on its side.** It was higher than the screen there, and its last part stood below the edge with no way to it. Now its content scrolls; with the phone upright it looks as before. The fingerprint of a server's certificate stands in groups of four pairs, so that a line never ends inside one and it is easier to compare. In very large text a message at the bottom no longer breaks a word where the whole word has room. After turning the phone back upright the window no longer stays wider than the screen because of a large number. Tested on a PC with the phone's system and a made-up server: the pages at 360 pixels wide in German and French, in normal and larger text, and the panel and the fingerprint also on its side and in very large text. On a Fairphone 6: the panel in English and German, and the update from 1.0.33 with a PIN, a wrong and the right one, and the lock when the app is covered. Not tried: a real server.
