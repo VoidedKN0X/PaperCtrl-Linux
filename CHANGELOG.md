@@ -4,6 +4,10 @@ What changed in each release of PaperCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.PaperCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.34 (2026-12-31)
+
+**Fixed:** **The panel that chooses a date can be used with the phone on its side.** It was higher than the screen there, and its last part stood below the edge with no way to it. Now its content scrolls; with the phone upright it looks as before. The fingerprint of a server's certificate stands in groups of four pairs, so that a line never ends inside one and it is easier to compare. In very large text a message at the bottom no longer breaks a word where the whole word has room. After turning the phone back upright the window no longer stays wider than the screen because of a large number. Tested on a PC with the phone's system and a made-up server: the pages at 360 pixels wide in German and French, in normal and larger text, and the panel and the fingerprint also on its side and in very large text. On a Fairphone 6: the panel in English and German, and the update from 1.0.33 with a PIN, a wrong and the right one, and the lock when the app is covered. Not tried: a real server.
+
 ## v1.0.33 (2026-12-31)
 
 **Fixed: "Forgot PIN?" asks the keyring first.** When the keyring's password question was closed or not answered, your sign-in and settings could already be deleted although the app lock stayed on. Now nothing is erased until the keyring is open.
