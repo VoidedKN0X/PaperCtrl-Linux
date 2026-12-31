@@ -75,6 +75,10 @@ impl Model {
     pub fn on(&self, f: impl Fn(&str) + 'static) {
         self.listeners.borrow_mut().push(Rc::new(f));
     }
+    /// Whether what stands in the fields can be saved.
+    fn right(&self) -> bool {
+        self.edit.borrow().as_ref().is_none_or(|e| details::right(&e.borrow(), &self.fields.borrow()))
+    }
     pub fn dirty(&self) -> bool {
         match (self.doc.borrow().as_ref(), self.edit.borrow().as_ref()) {
             (Some(d), Some(e)) => *e.borrow() != DocEdit::of(d),
@@ -284,6 +288,9 @@ impl Model {
 
     pub fn save(self: &Rc<Self>) {
         let (Some(c), Some(e), Some(d)) = (self.client(), self.edit.borrow().clone(), self.doc.borrow().clone()) else { return };
+        if !self.right() {
+            return;
+        }
         self.saving.set(true);
         self.emit("saving");
         let (patch, lists) = e.borrow().changes(&DocEdit::of(&d));
@@ -717,7 +724,11 @@ pub fn open_at(win: &Window, id: i64, at: Option<String>) {
 
     let update_save = {
         let (m, b) = (model.clone(), save_btn.clone());
-        move || b.set_visible(m.dirty() || m.saving.get())
+        move || {
+            b.set_visible(m.dirty() || m.saving.get());
+            // (Not while a number field holds something that is no number.)
+            b.set_sensitive(m.right());
+        }
     };
     let draw_details: Rc<dyn Fn()> = {
         let (win, model, details_box, update_save) = (win.clone(), model.clone(), details_box.clone(), update_save.clone());

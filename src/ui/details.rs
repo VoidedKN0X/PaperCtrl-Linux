@@ -347,6 +347,9 @@ fn field_input(win: &Window, def: Option<CustomField>, value: Option<Value>, ena
         _ => {
             let r = adw::EntryRow::builder().title(glib::markup_escape_text(&name)).text(s.clone().unwrap_or_default()).sensitive(enabled).build();
             crate::ui::hint::fits(&r);
+            if wrong(&kind, value.as_ref()) {
+                r.add_css_class("error");
+            }
             match kind.as_str() {
                 "integer" => r.set_input_purpose(gtk::InputPurpose::Digits),
                 "float" | "monetary" => r.set_input_purpose(gtk::InputPurpose::Number),
@@ -359,18 +362,38 @@ fn field_input(win: &Window, def: Option<CustomField>, value: Option<Value>, ena
             let set = set.clone();
             let kind2 = kind.clone();
             r.connect_changed(move |r| {
-                let v = r.text().to_string();
-                let val = match kind2.as_str() {
-                    "integer" => v.trim().parse::<i64>().ok().map(Value::from),
-                    "float" => v.replace(',', ".").trim().parse::<f64>().ok().map(Value::from),
-                    _ => (!v.is_empty()).then(|| Value::String(v)),
-                };
+                let val = typed(&kind2, &r.text());
+                if wrong(&kind2, val.as_ref()) { r.add_css_class("error") } else { r.remove_css_class("error") }
                 set(val, false);
             });
             r.add_suffix(&remove());
             r.upcast()
         }
     }
+}
+
+/// What is typed in a custom field of this kind, as Paperless takes it. A text that is no number stays the text it is
+/// (see `wrong`), never empty or another number.
+fn typed(kind: &str, text: &str) -> Option<Value> {
+    let v = text.trim();
+    match kind {
+        "integer" | "float" if v.is_empty() => None,
+        "integer" => Some(v.parse::<i64>().map(Value::from).unwrap_or_else(|_| text.into())),
+        "float" => Some(v.replace(',', ".").parse::<f64>().ok().filter(|n| n.is_finite()).map(Value::from).unwrap_or_else(|| text.into())),
+        // (A comma is the decimal point, unless there is a point as well or more than one comma.)
+        "monetary" if v.matches(',').count() == 1 && !v.contains('.') => Some(v.replace(',', ".").into()),
+        _ => (!text.is_empty()).then(|| text.into()),
+    }
+}
+
+/// Whether this value can't be saved in a field of this kind.
+fn wrong(kind: &str, value: Option<&Value>) -> bool {
+    matches!(kind, "integer" | "float") && value.is_some_and(|v| v.is_string())
+}
+
+/// Whether every number field of the document holds a number or nothing.
+pub fn right(e: &DocEdit, fields: &[CustomField]) -> bool {
+    !e.custom_fields.iter().any(|c| fields.iter().any(|f| f.id == c.field && wrong(&f.data_type, c.value.as_ref())))
 }
 
 trait Tap: Sized {
@@ -380,3 +403,24 @@ trait Tap: Sized {
     }
 }
 impl<T> Tap for T {}
+
+#[cfg(test)]
+mod number_tests {
+    use super::*;
+
+    #[test]
+    fn a_number_field_never_becomes_empty_or_another_number() {
+        assert_eq!(typed("integer", " 12 "), Some(json!(12)));
+        assert_eq!(typed("float", "1,5"), Some(json!(1.5)));
+        assert_eq!(typed("integer", ""), None);
+        for (kind, text) in [("integer", "1.5"), ("integer", "12x"), ("float", "1,2,3"), ("float", "inf"), ("float", "x")] {
+            let v = typed(kind, text);
+            assert_eq!(v, Some(json!(text)));
+            assert!(wrong(kind, v.as_ref()), "{text}");
+        }
+        assert_eq!(typed("monetary", "EUR12,50"), Some(json!("EUR12.50")));
+        assert_eq!(typed("monetary", "1,234.50"), Some(json!("1,234.50")));
+        assert_eq!(typed("string", "a, b"), Some(json!("a, b")));
+        assert!(!wrong("integer", Some(&json!(3))) && !wrong("string", Some(&json!("x"))) && !wrong("float", None));
+    }
+}

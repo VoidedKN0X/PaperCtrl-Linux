@@ -409,15 +409,21 @@ pub fn scan_asn(win: &Window, on: impl Fn(i64) + 'static) {
     d.present(Some(win.widget()));
     let (ftx, frx) = async_channel::bounded::<camera::Frame>(1);
     let (btx, brx) = async_channel::unbounded::<String>();
-    let cam = camera::start(1280, 960, false, true, move |f| {
-        let _ = ftx.try_send(f);
-    }, move |code| {
-        let _ = btx.try_send(code);
-    });
+    let film = move || {
+        let (ftx, btx) = (ftx.clone(), btx.clone());
+        camera::start(1280, 960, false, true, move |f| {
+            let _ = ftx.try_send(f);
+        }, move |code| {
+            let _ = btx.try_send(code);
+        })
+    };
+    let cam = film();
     if cam.is_none() {
         hint.set_label(t("Camera access needed"));
     }
     let cam = Rc::new(RefCell::new(cam));
+    // Gone with the dialog, and with it the tasks that show the pictures and wait for a code.
+    let film = Rc::new(RefCell::new(Some(film)));
     {
         let pic = pic.clone();
         glib::spawn_future_local(async move {
@@ -439,7 +445,22 @@ pub fn scan_asn(win: &Window, on: impl Fn(i64) + 'static) {
             }
         });
     }
+    // Behind the lock or another app the camera stops, as in the page scanner, and films again afterwards.
+    {
+        let (c, c2, held, film) = (cam.clone(), cam.clone(), Rc::new(Cell::new(false)), film.clone());
+        let held2 = held.clone();
+        crate::ui::covered::watch(
+            &o,
+            move || held.set(c.borrow_mut().take().is_some()),
+            move || {
+                if held2.take() {
+                    c2.replace(film.borrow().as_ref().and_then(|f| f()));
+                }
+            },
+        );
+    }
     d.connect_closed(move |_| {
         cam.borrow_mut().take();
+        film.borrow_mut().take();
     });
 }
