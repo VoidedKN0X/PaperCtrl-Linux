@@ -14,6 +14,7 @@ pub mod inbox;
 pub mod cover;
 pub mod covered;
 pub mod lock;
+pub mod panel;
 pub mod meta;
 pub mod menus;
 mod month;

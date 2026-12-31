@@ -361,7 +361,7 @@ fn trust_dialog(win: &Window, nt: &NeedsTrust, on: impl Fn(bool) + 'static) {
     let line = |label: &str, value: &str, mono: bool| {
         let v = gtk::Box::new(gtk::Orientation::Vertical, 2);
         v.append(&gtk::Label::builder().label(label).xalign(0.0).css_classes(["caption", "dim-label"]).build());
-        let l = gtk::Label::builder().label(value).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::Char).selectable(true).build();
+        let l = gtk::Label::builder().label(value).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).selectable(true).build();
         if mono {
             l.add_css_class("mono");
             l.add_css_class("caption");

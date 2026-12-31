@@ -883,6 +883,7 @@ pub fn pick_date(win: &Window, title: &str, initial: Option<&str>, on: impl Fn(S
     tv.add_top_bar(&header);
     tv.set_content(Some(cal.widget()));
     d.set_child(Some(&tv));
+    super::panel::scrolls(&d, win.widget());
     d.present(Some(win.widget()));
 }
 
