@@ -5,8 +5,8 @@
 
 use adw::prelude::*;
 
-/// What the text and the button get together beside the close button, on a phone of 411 wide.
-const ROOM: i32 = 300;
+/// What the text and the button don't get of the window's width: the close button and the margins.
+const BESIDE: i32 = 111;
 /// Between the text and the button.
 const GAP: i32 = 12;
 
@@ -18,12 +18,19 @@ pub fn set(toast: &adw::Toast, text: &str, button: &str, on: impl Fn() + 'static
             on();
         }
     };
-    // Fewer characters a line when the text is large, or the message is measured too low for its lines.
-    let chars = (30.0 * 98304.0 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64) as i32;
+    let width = match gtk::gio::Application::default().and_downcast::<gtk::Application>().and_then(|a| a.active_window()).map_or(0, |w| w.width()) {
+        0 => 360,
+        w => w,
+    };
     let label = gtk::Label::builder().label(text).build();
     let b = gtk::Button::builder().label(button).css_classes(["raised"]).build();
+    // No more characters a line than there is room for, in a narrow window or with large text, or the message is measured
+    // too low for its lines and the button leaves it.
+    let m = label.pango_context().metrics(None, None);
+    let letter = m.approximate_char_width().max(m.approximate_digit_width()).max(1) as f64 / gtk::pango::SCALE as f64;
+    let chars = (((width - 136) as f64 / letter) as i32).clamp(8, 30);
     let wide = |w: &gtk::Widget| w.measure(gtk::Orientation::Horizontal, -1).1;
-    if wide(label.upcast_ref()) + GAP + wide(b.upcast_ref()) <= ROOM {
+    if wide(label.upcast_ref()) + GAP + wide(b.upcast_ref()) <= width - BESIDE {
         toast.set_custom_title(Some(&label));
         toast.set_button_label(Some(button));
         toast.connect_button_clicked(move |_| on());

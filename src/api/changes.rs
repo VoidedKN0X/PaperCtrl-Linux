@@ -208,14 +208,15 @@ impl Client {
         let Value::Object(mut patch) = patch else { return Err(unknown()) };
         let _one = ONE_AT_A_TIME.lock().await;
         let path = format!("custom_fields/{id}/");
-        if choices.is_some() || currency.is_some() {
-            let fresh = self.get(&path, &[]).await?;
+        if patch.is_empty() && choices.is_none() && currency.is_none() {
+            return Ok(());
+        }
+        let fresh = self.get(&path, &[]).await?;
+        // Paperless refuses every change of a field with choices that comes without them, its name too.
+        if choices.is_some() || currency.is_some() || fresh.get("data_type").and_then(Value::as_str) == Some("select") {
             patch.insert("extra_data".into(), field_settings(&fresh, was, choices, currency)?);
         }
-        if !patch.is_empty() {
-            self.patch(&path, &Value::Object(patch)).await?;
-        }
-        Ok(())
+        self.patch(&path, &Value::Object(patch)).await.map(|_| ())
     }
 }
 

@@ -3,7 +3,7 @@
 //! Tap pages to select them, then rotate, delete or mark where a new document starts; long-press and
 //! drag to move a page. Only what the server supports is offered.
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use adw::prelude::*;

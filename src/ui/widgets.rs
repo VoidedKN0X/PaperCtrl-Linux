@@ -3,7 +3,7 @@
 //! groups of rows with a label and footer, switches, choices, confirmations, empty and error states,
 //! chips, progress bars and the server chips.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::future::Future;
 use std::rc::Rc;
 
@@ -1147,40 +1147,21 @@ pub fn wrap_check(c: &gtk::CheckButton) {
 }
 
 /// Long-press and drag moves a child of [grid]; [done] gets the old and the new place when the finger is lifted.
+/// Held near the upper or the lower end of its list, the list scrolls along.
 /// (The children only change places while they're dragged. Building them again took the held one away, and the drag ended with it.)
 pub fn drag_to_sort(grid: &gtk::FlowBox, done: impl Fn(usize, usize) + 'static) {
     type Held = Rc<RefCell<Option<(gtk::FlowBoxChild, usize)>>>;
     let held: Held = Rc::default();
     let order: Rc<RefCell<Vec<gtk::FlowBoxChild>>> = Rc::default();
-    let lp = gtk::GestureLongPress::new();
-    lp.set_touch_only(false);
-    {
+    // Where the finger is in the list's window: that stays the same while the list scrolls under it.
+    let finger: Rc<Cell<Option<gtk::graphene::Point>>> = Rc::default();
+    // The held child goes to the place under (x, y) of the grid.
+    let put = {
         let (held, order) = (held.clone(), order.clone());
-        lp.connect_pressed(move |g, x, y| {
-            let Some(grid) = g.widget().and_downcast::<gtk::FlowBox>() else { return };
-            let Some(child) = grid.child_at_pos(x as i32, y as i32) else { return };
-            g.set_state(gtk::EventSequenceState::Claimed);
-            order.replace((0..).map_while(|i| grid.child_at_index(i)).collect());
-            if let Some(c) = child.child() {
-                lift(&c, true);
-            }
-            held.replace(Some((child.clone(), child.index() as usize)));
-            let order = order.clone();
-            grid.set_sort_func(move |a, b| {
-                let o = order.borrow();
-                let at = |c: &gtk::FlowBoxChild| o.iter().position(|x| x == c);
-                at(a).cmp(&at(b)).into()
-            });
-        });
-    }
-    let drag = gtk::GestureDrag::new();
-    {
-        let (held, order) = (held.clone(), order.clone());
-        drag.connect_drag_update(move |g, dx, dy| {
+        move |grid: &gtk::FlowBox, x: f64, y: f64| {
             let Some(child) = held.borrow().as_ref().map(|h| h.0.clone()) else { return };
-            let Some(grid) = g.widget().and_downcast::<gtk::FlowBox>() else { return };
-            let Some((sx, sy)) = g.start_point() else { return };
-            let Some(target) = grid.child_at_pos((sx + dx) as i32, (sy + dy) as i32) else { return };
+            // (Above the first or under the last page: that page's place.)
+            let Some(target) = grid.child_at_pos(x as i32, y.clamp(0.0, (grid.height() - 1).max(0) as f64) as i32) else { return };
             if target == child {
                 return;
             }
@@ -1191,6 +1172,45 @@ pub fn drag_to_sort(grid: &gtk::FlowBox, done: impl Fn(usize, usize) + 'static) 
                 o.insert(to, c);
             }
             grid.invalidate_sort();
+        }
+    };
+    let lp = gtk::GestureLongPress::new();
+    lp.set_touch_only(false);
+    {
+        let (held, order, finger, put) = (held.clone(), order.clone(), finger.clone(), put.clone());
+        lp.connect_pressed(move |g, x, y| {
+            let Some(grid) = g.widget().and_downcast::<gtk::FlowBox>() else { return };
+            let Some(child) = grid.child_at_pos(x as i32, y as i32) else { return };
+            g.set_state(gtk::EventSequenceState::Claimed);
+            order.replace((0..).map_while(|i| grid.child_at_index(i)).collect());
+            if let Some(c) = child.child() {
+                lift(&c, true);
+            }
+            held.replace(Some((child.clone(), child.index() as usize)));
+            finger.set(None);
+            scroll_along(&grid, held.clone(), finger.clone(), put.clone());
+            let order = order.clone();
+            grid.set_sort_func(move |a, b| {
+                let o = order.borrow();
+                let at = |c: &gtk::FlowBoxChild| o.iter().position(|x| x == c);
+                at(a).cmp(&at(b)).into()
+            });
+        });
+    }
+    let drag = gtk::GestureDrag::new();
+    {
+        let (held, finger) = (held.clone(), finger.clone());
+        drag.connect_drag_update(move |g, dx, dy| {
+            if held.borrow().is_none() {
+                return;
+            }
+            let Some(grid) = g.widget().and_downcast::<gtk::FlowBox>() else { return };
+            let Some((sx, sy)) = g.start_point() else { return };
+            let (x, y) = (sx + dx, sy + dy);
+            if let Some(list) = grid.ancestor(gtk::ScrolledWindow::static_type()) {
+                finger.set(grid.compute_point(&list, &gtk::graphene::Point::new(x as f32, y as f32)));
+            }
+            put(&grid, x, y);
         });
     }
     let done = Rc::new(done);
@@ -1218,6 +1238,33 @@ pub fn drag_to_sort(grid: &gtk::FlowBox, done: impl Fn(usize, usize) + 'static) 
     grid.add_controller(lp.clone());
     grid.add_controller(drag.clone());
     drag.group_with(&lp);
+}
+
+/// As long as a child of [grid] is held: near an end of the list the list scrolls, faster the nearer the finger is to it.
+fn scroll_along(grid: &gtk::FlowBox, held: Rc<RefCell<Option<(gtk::FlowBoxChild, usize)>>>, finger: Rc<Cell<Option<gtk::graphene::Point>>>, put: impl Fn(&gtk::FlowBox, f64, f64) + 'static) {
+    const NEAR: f64 = 80.0;
+    let Some(list) = grid.ancestor(gtk::ScrolledWindow::static_type()).and_downcast::<gtk::ScrolledWindow>() else { return };
+    let last = Cell::new(0i64);
+    grid.add_tick_callback(move |grid, clock| {
+        if held.borrow().is_none() {
+            return glib::ControlFlow::Break;
+        }
+        let now = clock.frame_time();
+        let before = last.replace(now);
+        let Some(p) = finger.get().filter(|_| before > 0) else { return glib::ControlFlow::Continue };
+        let (y, h) = (p.y() as f64, list.height() as f64);
+        let near = NEAR.min(h / 4.0).max(1.0);
+        let pull = if y < near { (y - near) / near } else { (y - (h - near)).max(0.0) / near }.clamp(-1.0, 1.0);
+        let adj = list.vadjustment();
+        let to = (adj.value() + pull * 700.0 * ((now - before) as f64 / 1e6).min(0.05)).clamp(0.0, (adj.upper() - adj.page_size()).max(0.0));
+        if to != adj.value() {
+            adj.set_value(to);
+            if let Some(p) = list.compute_point(grid, &p) {
+                put(grid, p.x() as f64, p.y() as f64);
+            }
+        }
+        glib::ControlFlow::Continue
+    });
 }
 
 /// The held page stands out: its card, or the card inside its cell.
