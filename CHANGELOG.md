@@ -4,6 +4,15 @@ What changed in each release of PaperCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.PaperCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.37 (2027-01-01)
+
+**Fixed:** **A custom field with choices can be renamed.** Paperless refuses every change of such a field that comes without its choices, so the app could only change the name and the choices together. Now the choices go along unchanged; they and the values in your documents stay as they are.
+
+- In "Manage pages" and on the page of a new scan the list scrolls along while you drag a page to its upper or lower end, so a page can go to any place.
+- Long messages are no longer cut off at the top and bottom in a narrow window or with very large text, also the one with "Undo".
+
+Tested with Paperless-ngx's own programs 2.20.3 and 3.6.3 on a PC: a field renamed alone, together with its choices, and after a choice was added elsewhere; the choices, their IDs and a document's value read back; the other kinds of fields. Dragging pages on a PC in the phone's system, with a mouse and not with a finger.
+
 ## v1.0.36 (2027-01-01)
 
 **Fixed:** **Titles and pages are easier to read with very large text.** A long title at the top of a page is no longer cut off after two lines, and rows that don't fit side by side stand below each other from the start. A document with a single page says "1 page".
