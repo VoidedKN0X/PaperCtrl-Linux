@@ -91,6 +91,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.36" date="2027-01-01">
+      <description>
+        <p>Titles and pages are easier to read with very large text. A long title at the top of a page is no longer cut off after two lines, and rows that don't fit side by side stand below each other from the start. A document with a single page says "1 page".</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/PaperCtrl-Linux/releases/tag/v1.0.36</url>
+    </release>
     <release version="1.0.35" date="2026-12-31">
       <description>
         <p>The label camera stops when you leave. While you scanned a serial number label (ASN), the camera went on behind another app and behind the app lock. Now it stops there, as it already did when scanning pages, and films again when you come back.</p>

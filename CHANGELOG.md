@@ -4,6 +4,14 @@ What changed in each release of PaperCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.PaperCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.36 (2027-01-01)
+
+**Fixed:** **Titles and pages are easier to read with very large text.** A long title at the top of a page is no longer cut off after two lines, and rows that don't fit side by side stand below each other from the start. A document with a single page says "1 page".
+
+- A file read at the very moment it is saved for the first time no longer counts as damaged.
+
+Tested on a PC with the phone's system and a made-up server: all pages in German with large and very large text; a missing and a damaged lock file. On a Fairphone 6: the update from 1.0.35 with a PIN, a wrong and the right PIN, and locking again. Not tried: a real server.
+
 ## v1.0.35 (2026-12-31)
 
 **Fixed:** **The label camera stops when you leave.** While you scanned a serial number label (ASN), the camera went on behind another app and behind the app lock. Now it stops there, as it already did when scanning pages, and films again when you come back.
