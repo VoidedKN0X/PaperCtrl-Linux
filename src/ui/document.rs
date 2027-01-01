@@ -756,7 +756,7 @@ pub fn open_at(win: &Window, id: i64, at: Option<String>) {
                 info.push(f("Added {date}", &[("date", &crate::fmt::date(a))]));
             }
             if let Some(n) = d.page_count {
-                info.push(f("{n} pages", &[("n", &n)]));
+                info.push(p("{n} page", "{n} pages", n as i64, &[]));
             }
             if let Some(o) = &d.original_file_name {
                 info.push(o.clone());

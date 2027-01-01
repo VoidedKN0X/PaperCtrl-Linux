@@ -45,7 +45,7 @@ pub fn back_bar() -> (adw::HeaderBar, gtk::Label) {
     let back = gtk::Button::builder().icon_name("go-previous-symbolic").tooltip_text(t("Back")).css_classes(["square-button", "back-button"]).valign(gtk::Align::Center).build();
     back.set_action_name(Some("navigation.pop"));
     hb.pack_start(&back);
-    let tl = gtk::Label::builder().xalign(0.0).max_width_chars(26 * 98304 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304)).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-title"]).valign(gtk::Align::Center).build();
+    let tl = gtk::Label::builder().xalign(0.0).max_width_chars(26 * 98304 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304)).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).lines(if large() { 4 } else { 2 }).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-title"]).valign(gtk::Align::Center).build();
     hb.pack_start(&tl);
     fit_title(&hb, &tl);
     (hb, tl)
@@ -1122,6 +1122,10 @@ pub fn wrap_label(b: &gtk::Button) {
 /// languages): when a word would break, or, for words that stay on one line, when they would be cut. `outer`: the
 /// margins beside them.
 pub fn stack_when_tight(b: &gtk::Box, outer: i32) {
+    // (Below each other until the width is known: side by side, large text asked for more than the screen for a moment.)
+    if gtk::Settings::default().is_some_and(|s| s.gtk_xft_dpi() > 98304) {
+        b.set_orientation(gtk::Orientation::Vertical);
+    }
     crate::ui::fit::when_sized(b, move |b, width| {
         b.set_orientation(gtk::Orientation::Horizontal);
         let one_line = b.first_child().and_then(|c| c.first_child()).and_downcast::<gtk::Label>().is_none_or(|l| !l.wraps());
