@@ -4,6 +4,18 @@ What changed in each release of PaperCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.PaperCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.38 (2027-01-02)
+
+**Fixed**
+
+- The search inside the filters stays in sight with the phone on its side and the keyboard open
+- The page counter shows the page in the middle of the screen. At the end of a long document it said one page too few
+- With the phone on its side and the keyboard open there is only a low strip left for the app. The field you type in now stays in sight there in more cases, also with very large text
+- When an ntfy server sends the app on to another server, that one is no longer told the address the app came from
+- A newer library for the connection with the phone's keyring, where the app keeps its keys
+
+Tested on a PC with the phone's system and made-up documents: documents of 2 and of 120 pages, the page counter, a scan, the filters; 400 starts with and without a PIN. On a Fairphone 6: the update from 1.0.37 with a PIN, the sign-in kept, a wrong and the right PIN, five starts while locked. Not tried: a real Paperless server.
+
 ## v1.0.37 (2027-01-01)
 
 **Fixed:** **A custom field with choices can be renamed.** Paperless refuses every change of such a field that comes without its choices, so the app could only change the name and the choices together. Now the choices go along unchanged; they and the values in your documents stay as they are.
