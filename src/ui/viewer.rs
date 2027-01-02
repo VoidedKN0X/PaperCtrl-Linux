@@ -236,14 +236,16 @@ fn pdf_viewer(win: &Window, file: &LocalFile) -> gtk::Widget {
                 }
                 let adj = sc.vadjustment();
                 let (top, bottom) = (adj.value(), adj.value() + adj.page_size());
-                let mut first_visible = None;
+                // (The page in the middle: counted from the top, the end would say 119 of 120. At the very top it is the first
+                // one and at the very end the last one, also when several fit on the screen.)
+                let (middle, mut shown) = ((top + bottom) / 2.0, 0);
                 // (Worked out: a page's own place is counted from what is in view, and is the old one right after a zoom.)
                 let mut next = GAP;
                 for (i, s) in slots.iter().enumerate() {
                     let (y0, y1) = (next, next + page_height(width, pdf.sizes[i]) as f64);
                     next = y1 + GAP;
-                    if y1 >= top && y0 <= bottom && first_visible.is_none() {
-                        first_visible = Some(i);
+                    if y0 <= middle {
+                        shown = i;
                     }
                     let near = y1 >= top - adj.page_size() && y0 <= bottom + adj.page_size();
                     // Drawn at the screen's width, or twice that (at most 2400 px) while zoomed in.
@@ -265,7 +267,12 @@ fn pdf_viewer(win: &Window, file: &LocalFile) -> gtk::Widget {
                         s.rendered_at.set(0);
                     }
                 }
-                counter.set_label(&format!("{} / {}", first_visible.unwrap_or(0) + 1, pdf.pages));
+                if top < adj.lower() + 1.0 {
+                    shown = 0;
+                } else if bottom > adj.upper() - 1.0 {
+                    shown = slots.len().saturating_sub(1);
+                }
+                counter.set_label(&format!("{} / {}", shown + 1, pdf.pages));
             })
         };
         {

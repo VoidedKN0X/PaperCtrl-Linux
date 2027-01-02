@@ -293,6 +293,8 @@ pub fn http_client(base: &str, pin: Option<String>, follow: Follow, read_timeout
         reqwest::redirect::Policy::none()
     };
     reqwest::Client::builder()
+        // (No Referer: after a redirect it would give the full address here to the other server.)
+        .referer(false)
         .use_preconfigured_tls(tls::client_config(pin))
         .user_agent(USER_AGENT)
         .connect_timeout(Duration::from_secs(15))

@@ -637,6 +637,8 @@ pub fn filter_sheet(win: &Window, initial: Query, md: Rc<Metadata>, on_apply: im
         });
     }
     let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&body).build();
+    // (On its side with the keyboard open the buttons lay below the window's edge.)
+    crate::ui::room::gives(win.widget(), &sc);
     body.set_margin_bottom(18);
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     buttons.set_margin_start(20);
